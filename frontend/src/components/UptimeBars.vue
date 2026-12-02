@@ -1,136 +1,245 @@
-<template>
-	<div class="bars" role="group" aria-label="Daily service history">
-		<button
-			v-for="(day, index) in slots"
-			:key="day.date"
-			class="bar"
-			:class="day.class"
-			:title="day.title"
-			:aria-label="day.title"
-			:aria-pressed="selected === day.date"
-			:tabindex="focused === index ? 0 : -1"
-			@focus="focused = index"
-			@click="selected = day.date"
-			@keydown="move($event, index)"
-		></button>
-	</div>
-	<div v-if="detail" class="day-detail" role="status">
-		<div class="row">
-			<strong>{{ detail.date }} UTC</strong><span>{{ detail.label }}</span>
-		</div>
-		<dl v-if="detail.sample" class="day-facts">
-			<div v-if="!declaredSince">
-				<dt>Uptime</dt>
-				<dd>{{ detail.sample.uptime }}%</dd>
-			</div>
-			<div>
-				<dt>Major outage</dt>
-				<dd>{{ detail.major }} min</dd>
-			</div>
-			<div>
-				<dt>Partial outage</dt>
-				<dd>{{ detail.sample.partial_outage_minutes }} min</dd>
-			</div>
-			<div>
-				<dt>Degraded</dt>
-				<dd>{{ detail.sample.degraded_minutes }} min</dd>
-			</div>
-		</dl>
-		<p class="muted">{{ detail.reason }}</p>
-	</div>
-</template>
-<script setup>
-import { computed, ref } from "vue";
-const props = defineProps({
-	days: { type: Array, required: true },
-	// A declared service lists only the days with a published impact. Every other day since it was added had none.
-	declaredSince: { type: String, default: "" },
-});
+<script setup lang="ts">
+import { Tooltip } from 'frappe-ui'
+import { computed, onBeforeUnmount, ref } from 'vue'
+
+import StatusIcon from '@/components/StatusIcon.vue'
+import type { CombinedDay } from '@/status.ts'
+import { DAY_LABEL, dayStats, dayStatus, daySummary, isCalm, longDate, TONES } from '@/status.ts'
+import type { Day, Status } from '@/types.ts'
+
+interface Props {
+  days: (Day | CombinedDay)[]
+  title?: string
+  // A declared service lists only the days with a published impact. Every other day since it was added had none.
+  declaredSince?: string
+  length?: number
+}
+
+interface Slot {
+  date: string
+  status: Status
+  sample?: Day | CombinedDay
+}
+
+const props = withDefaults(defineProps<Props>(), { title: '', declaredSince: '', length: 90 })
+
 const NO_IMPACT = {
-	degraded_minutes: 0,
-	outage_minutes: 0,
-	partial_outage_minutes: 0,
-	maintenance_minutes: 0,
-};
-const focused = ref(89),
-	selected = ref(null);
-const slots = computed(() => {
-	const byDate = Object.fromEntries(props.days.map((day) => [day.date, day]));
-	const today = new Date();
-	return Array.from({ length: 90 }, (_, index) => {
-		const date = new Date(today);
-		date.setUTCDate(today.getUTCDate() - (89 - index));
-		const key = date.toISOString().slice(0, 10);
-		const declared = props.declaredSince && key >= props.declaredSince;
-		const day = byDate[key] || (declared ? { date: key, ...NO_IMPACT } : undefined);
-		if (!day || (day.uptime === null && !declared))
-			return {
-				date: key,
-				class: "bar-empty",
-				title: `${key}: no usable data`,
-				label: "No data",
-				reason: "No usable measurement.",
-				sample: day,
-			};
-		const description = describe(day);
-		return {
-			date: key,
-			sample: day,
-			title: declared
-				? `${key}: ${description.label}`
-				: `${key}: ${description.label}, ${day.uptime}% uptime`,
-			...description,
-		};
-	});
-});
-// Statuspage counts a Partial Outage minute as 0.3 of a Major Outage minute.
-const PARTIAL_OUTAGE_WEIGHT = 0.3,
-	RED_DOWNTIME_MINUTES = 15;
-function describe(day) {
-	const major = day.outage_minutes - day.partial_outage_minutes;
-	const downtime = major + PARTIAL_OUTAGE_WEIGHT * day.partial_outage_minutes;
-	return {
-		major,
-		...colorDay(
-			day,
-			downtime,
-			`${downtime.toFixed(
-				1
-			)} minutes of downtime: ${major} major + ${PARTIAL_OUTAGE_WEIGHT} × ${
-				day.partial_outage_minutes
-			} partial.`
-		),
-	};
+  degraded_minutes: 0,
+  outage_minutes: 0,
+  partial_outage_minutes: 0,
+  maintenance_minutes: 0,
 }
-function colorDay(day, downtime, reason) {
-	if (downtime >= RED_DOWNTIME_MINUTES)
-		return { class: "status-major-outage", label: "Downtime", reason };
-	if (downtime > 0) return { class: "status-partial-outage", label: "Minor downtime", reason };
-	if (day.degraded_minutes)
-		return {
-			class: "status-degraded",
-			label: "Degraded",
-			reason: "No downtime. Some minutes were degraded.",
-		};
-	if (day.maintenance_minutes)
-		return {
-			class: "status-maintenance",
-			label: "Maintenance",
-			reason: `No downtime. ${day.maintenance_minutes} minutes of maintenance.`,
-		};
-	return { class: "status-operational", label: "Operational", reason: "No downtime." };
+
+const focused = ref(props.length - 1)
+const active = ref<number | null>(null)
+
+const slots = computed<Slot[]>(() => {
+  const byDate = Object.fromEntries(props.days.map((day) => [day.date, day]))
+  const today = new Date()
+
+  return Array.from({ length: props.length }, (_, index) => {
+    const date = new Date(today)
+
+    date.setUTCDate(today.getUTCDate() - (props.length - 1 - index))
+
+    const key = date.toISOString().slice(0, 10)
+    const declared = Boolean(props.declaredSince) && key >= props.declaredSince
+    const sample = byDate[key] ?? (declared ? { date: key, ...NO_IMPACT } : undefined)
+
+    if (!sample || (sample.uptime === null && !declared)) return { date: key, status: 'Unknown' }
+
+    return { date: key, status: dayStatus(sample), sample }
+  })
+})
+
+const detail = computed(() => (active.value === null ? null : slots.value[active.value]))
+
+const rows = computed(() => {
+  const sample = detail.value?.sample
+
+  return sample && 'services' in sample ? sample.services : []
+})
+
+const isInside = (target: EventTarget | null) =>
+  target instanceof Element && Boolean(target.closest('[data-bar], [data-day-card]'))
+
+let timer: ReturnType<typeof setTimeout> | undefined
+
+const enter = (index: number) => {
+  clearTimeout(timer)
+
+  if (active.value !== null) {
+    active.value = index
+    return
+  }
+
+  timer = setTimeout(() => {
+    active.value = index
+  }, 100)
 }
-const detail = computed(() => slots.value.find((day) => day.date === selected.value));
-function move(event, index) {
-	let next;
-	if (event.key === "ArrowLeft") next = Math.max(0, index - 1);
-	else if (event.key === "ArrowRight") next = Math.min(89, index + 1);
-	else if (event.key === "Home") next = 0;
-	else if (event.key === "End") next = 89;
-	else return;
-	event.preventDefault();
-	focused.value = next;
-	selected.value = slots.value[next].date;
-	event.currentTarget.parentElement.children[next].focus();
+
+const leave = (event: MouseEvent) => {
+  if (isInside(event.relatedTarget)) return
+
+  clearTimeout(timer)
+  timer = setTimeout(() => {
+    active.value = null
+  }, 150)
+}
+
+const stay = () => clearTimeout(timer)
+
+const pick = (index: number) => {
+  focused.value = index
+  active.value = index
+}
+
+onBeforeUnmount(() => clearTimeout(timer))
+
+const move = (event: KeyboardEvent, index: number) => {
+  const last = props.length - 1
+  const keys: Record<string, number> = {
+    ArrowLeft: Math.max(0, index - 1),
+    ArrowRight: Math.min(last, index + 1),
+    Home: 0,
+    End: last,
+  }
+
+  const next = keys[event.key]
+  const target = (event.currentTarget as HTMLElement).parentElement?.children[next]
+
+  if (next === undefined) return
+
+  event.preventDefault()
+  pick(next)
+  ;(target as HTMLElement | undefined)?.focus()
 }
 </script>
+
+<template>
+  <div class="relative flex h-7 gap-0.5">
+    <button
+      v-for="(slot, index) in slots"
+      :key="slot.date"
+      type="button"
+      class="min-w-0 flex-1 rounded-[2px] transition-transform duration-150 hover:scale-y-[1.3] focus-visible:scale-y-[1.3] motion-reduce:transition-none"
+      :class="slot.sample ? TONES[slot.status].fill : 'bg-surface-gray-3'"
+      :aria-label="`${longDate(slot.date)}: ${DAY_LABEL[slot.status]}`"
+      :tabindex="focused === index ? 0 : -1"
+      data-bar
+      @mouseenter="enter(index)"
+      @mouseleave="leave"
+      @focus="pick(index)"
+      @blur="active = null"
+      @keydown="move($event, index)"
+    />
+
+    <div
+      v-if="detail && active !== null"
+      class="absolute bottom-full z-10 -translate-x-1/2 pb-2.5"
+      :style="{ left: `clamp(13rem, ${((active + 0.5) / length) * 100}%, calc(100% - 13rem))` }"
+      data-day-card
+      role="tooltip"
+      @mouseenter="stay"
+      @mouseleave="leave"
+    >
+      <div
+        class="flex w-[26rem] flex-col rounded-6 border border-outline-gray-2 bg-surface-elevation-2 shadow-2xl"
+      >
+        <header
+          class="flex items-baseline justify-between gap-3 border-b border-outline-gray-2 px-3.5 py-3"
+        >
+          <span class="flex items-center gap-2">
+            <span class="text-sm-medium text-ink-gray-9">{{ longDate(detail.date) }}</span>
+
+            <Tooltip
+              v-for="incident in rows.length ? [] : (detail.sample?.incidents ?? [])"
+              :key="incident.id"
+              :text="incident.title"
+            >
+              <RouterLink
+                :to="`/incidents/${incident.id}`"
+                class="lucide-arrow-up-right size-3.5 shrink-0 text-ink-gray-5 hover:text-ink-gray-9"
+                :aria-label="incident.title"
+              />
+            </Tooltip>
+          </span>
+
+          <span
+            v-if="!rows.length"
+            class="text-sm"
+            :class="isCalm(detail.status) ? 'text-ink-gray-5' : TONES[detail.status].ink"
+          >
+            {{ DAY_LABEL[detail.status] }}
+          </span>
+        </header>
+
+        <template v-if="detail.sample && rows.length">
+          <ul class="flex flex-col gap-3 px-3.5 py-3">
+            <li v-for="row in rows" :key="row.title" class="flex flex-col gap-2">
+              <span class="flex items-center gap-2">
+                <StatusIcon :status="row.status" class="size-3.5" />
+                <span class="text-sm-medium text-ink-gray-9">{{ row.title }}</span>
+
+                <Tooltip
+                  v-for="incident in row.day?.incidents ?? []"
+                  :key="incident.id"
+                  :text="incident.title"
+                >
+                  <RouterLink
+                    :to="`/incidents/${incident.id}`"
+                    class="lucide-arrow-up-right size-3.5 shrink-0 text-ink-gray-5 hover:text-ink-gray-9"
+                    :aria-label="incident.title"
+                  />
+                </Tooltip>
+
+                <span
+                  v-if="isCalm(row.status) && row.day && typeof row.day.uptime === 'number'"
+                  class="ml-auto text-sm tabular-nums text-ink-gray-6"
+                >
+                  {{ row.day.uptime }}%
+                </span>
+
+                <span
+                  v-else
+                  class="ml-auto text-xs"
+                  :class="isCalm(row.status) ? 'text-ink-gray-5' : TONES[row.status].ink"
+                >
+                  {{ DAY_LABEL[row.status] }}
+                </span>
+              </span>
+
+              <dl v-if="row.day && !isCalm(row.status)" class="grid grid-cols-4 gap-2">
+                <div
+                  v-for="[ label, value ] in dayStats(row.day)"
+                  :key="label"
+                  class="flex flex-col gap-0.5"
+                >
+                  <dt class="text-xs text-ink-gray-5">{{ label }}</dt>
+                  <dd class="text-sm tabular-nums text-ink-gray-8">{{ value }}</dd>
+                </div>
+              </dl>
+            </li>
+          </ul>
+        </template>
+
+        <div v-else-if="detail.sample" class="flex flex-col gap-3 px-3.5 py-3">
+          <dl class="grid grid-cols-4 gap-2">
+            <div
+              v-for="[ label, value ] in dayStats(detail.sample)"
+              :key="label"
+              class="flex flex-col gap-0.5"
+            >
+              <dt class="text-xs text-ink-gray-5">{{ label }}</dt>
+              <dd class="text-sm tabular-nums text-ink-gray-8">{{ value }}</dd>
+            </div>
+          </dl>
+
+          <p class="text-sm text-ink-gray-6">{{ daySummary(detail.sample) }}</p>
+        </div>
+
+        <p v-else class="px-3.5 py-3 text-sm text-ink-gray-5">Not measured on this day</p>
+      </div>
+    </div>
+  </div>
+</template>

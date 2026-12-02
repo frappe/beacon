@@ -90,7 +90,7 @@ Each rule file lives in the repository of the producer it reads. A rule about on
 ## Invariants
 
 - Beacon only reads ClickHouse. Datum owns the schema, the `latest_value` and `counter_increase` views and the read-only `beacon` user.
-- Datum stores `ts` in UTC, and the site runs in UTC. `SiteSetup.configure` sets the time zone on install and on every migrate. Desk shows times in the time zone of each user, as Frappe does. The status page shows UTC.
+- Datum stores `ts` in UTC, and the site runs in UTC. `SiteSetup.configure` sets the time zone on install and on every migrate. Desk shows times in the time zone of each user, as Frappe does. The status page shows times in the visitor's time zone. Its history days stay UTC days.
 - A rule or SLI query error never resolves an alert. A failed fetch never removes a resource.
 - `AlertReconciler` writes alerts only on transitions. `BeaconAlert` saves only the fields that changed.
 - `alerts_recovered_at` records that Beacon acted on the recovery of an incident's alerts, so the sweep acts one time. An alert that joins clears it. A reopen sets it, so the sweep does not close a reopened incident again.
