@@ -42,7 +42,8 @@ repos:
                 .*node_modules.*|
                 .*boilerplate.*|
                 beacon/templates/includes/.*|
-                beacon/public/js/lib/.*
+                beacon/public/js/lib/.*|
+                frontend/.*
             )$
 
 
@@ -59,8 +60,16 @@ repos:
                 .*node_modules.*|
                 .*boilerplate.*|
                 beacon/templates/includes/.*|
-                beacon/public/js/lib/.*
+                beacon/public/js/lib/.*|
+                frontend/.*
             )$
+
+  - repo: https://github.com/biomejs/pre-commit
+    rev: v2.5.5
+    hooks:
+      - id: biome-check
+        files: ^frontend/
+        args: ["--config-path=frontend/biome.json"]
 
 ci:
     autoupdate_schedule: weekly
