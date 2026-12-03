@@ -1,17 +1,17 @@
 {#- Plain page: brand row, one 560px column, footer. Used by the incident and responder emails. -#}
 {% include "templates/emails/beacon_type.html" %}
 <style>
-	.page { background: #ffffff; padding: 40px 16px; color: #171717; }
+	.page { background: #ffffff; padding: 4px 16px 24px; color: #171717; }
 	.column { max-width: 560px; }
-	.brand { padding: 0 0 32px; font-size: 14px; font-weight: 600; letter-spacing: 0.015em; color: #171717; }
+	.brand { padding: 0 0 24px; font-size: 14px; font-weight: 600; letter-spacing: 0.015em; color: #171717; }
 	.brand img { vertical-align: middle; border-radius: 6px; }
 	.brand span { vertical-align: middle; padding-left: 8px; }
 	.badge { display: inline-block; font-size: 12px; font-weight: 500; letter-spacing: 0.015em; line-height: 20px; padding: 0 8px; border-radius: 6px; vertical-align: 3px; margin-left: 8px; }
-	.heading { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: 0.01em; color: #171717; }
-	.meta { margin: 6px 0 0; font-size: 13px; line-height: 20px; color: #7c7c7c; }
-	.text { margin: 16px 0 0; font-size: 14px; line-height: 22px; color: #383838; }
-	.quote { margin: 16px 0 0; padding: 12px 16px; border: 1px solid #ededed; border-radius: 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.015em; color: #171717; }
-	.card { width: 100%; margin-top: 28px; border: 1px solid #ededed; border-radius: 10px; border-collapse: separate; border-spacing: 0; }
+	.heading { margin: 0; font-size: 14px; line-height: 21px; font-weight: 600; letter-spacing: 0.015em; color: #171717; }
+	.meta { margin: 4px 0 0; font-size: 13px; line-height: 20px; color: #7c7c7c; }
+	.text { margin: 16px 0 0; font-size: 14px; line-height: 21px; color: #383838; }
+	.quote { margin: 16px 0 0; padding: 12px 16px; border: 1px solid #ededed; border-radius: 8px; font-size: 14px; line-height: 21px; font-weight: 500; letter-spacing: 0.015em; color: #171717; }
+	.card { width: 100%; margin-top: 24px; border: 1px solid #ededed; border-radius: 10px; border-collapse: separate; border-spacing: 0; }
 	.card .title { padding: 12px 16px; background: #f8f8f8; border-radius: 10px 10px 0 0; border-bottom: 1px solid #ededed; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.015em; color: #171717; }
 	.card .inner { padding: 16px; }
 	.thread td { vertical-align: top; }
@@ -20,26 +20,26 @@
 	.thread .gap { width: 12px; padding: 0; }
 	.thread .status { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.015em; color: #171717; }
 	.thread .time { font-size: 13px; line-height: 20px; color: #7c7c7c; text-align: right; white-space: nowrap; }
-	.thread .message { padding: 4px 0 16px; font-size: 14px; line-height: 21px; color: #383838; }
+	.thread .message { padding: 4px 0 20px; font-size: 14px; line-height: 21px; color: #383838; }
 	.thread .message.last { padding-bottom: 0; }
 	.thread .line { background-repeat: repeat-y; background-position: center 0; background-size: 2px 8px; }
 	.label { margin: 24px 0 8px; font-size: 13px; line-height: 20px; font-weight: 500; letter-spacing: 0.015em; color: #525252; }
 	.box { width: 100%; border: 1px solid #ededed; border-radius: 8px; border-collapse: separate; border-spacing: 0; }
-	.box td { padding: 10px 14px; font-size: 14px; line-height: 20px; color: #171717; }
+	.box td { padding: 10px 16px; font-size: 14px; line-height: 20px; color: #171717; }
 	.box tr + tr td { border-top: 1px solid #ededed; }
 	.box .region { font-weight: 500; letter-spacing: 0.015em; background: #f8f8f8; border-radius: 8px 8px 0 0; }
 	.box .note { color: #7c7c7c; text-align: right; white-space: nowrap; }
-	.dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 10px; vertical-align: 1px; }
-	.facts { width: 100%; margin-top: 20px; border-collapse: collapse; }
-	.facts td { padding: 9px 0; font-size: 14px; line-height: 20px; border-top: 1px solid #ededed; color: #171717; }
+	.dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 8px; vertical-align: 1px; }
+	.facts { width: 100%; margin-top: 24px; border-collapse: collapse; }
+	.facts td { padding: 10px 0; font-size: 14px; line-height: 20px; border-top: 1px solid #ededed; color: #171717; }
 	.facts td.key { width: 140px; color: #7c7c7c; }
 	.facts tr.first td { border-top: 0; }
 	.mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
-	.button { display: inline-block; margin-top: 28px; padding: 4px 8px; background: #171717; border-radius: 8px; color: #ffffff !important; font-size: 14px; line-height: 20px; font-weight: 420; letter-spacing: 0.02em; text-decoration: none !important; }
-	.fallback { margin: 14px 0 0; font-size: 12px; line-height: 18px; color: #7c7c7c; word-break: break-all; }
+	.button { display: inline-block; margin-top: 24px; padding: 4px 8px; background: #171717; border-radius: 8px; color: #ffffff !important; font-size: 14px; line-height: 20px; font-weight: 420; letter-spacing: 0.02em; text-decoration: none !important; }
+	.fallback { margin: 16px 0 0; font-size: 12px; line-height: 18px; color: #7c7c7c; word-break: break-all; }
 	.fallback a, .footer a { color: #525252; }
-	.footer { padding-top: 32px; }
-	.footer td { border-top: 1px solid #ededed; padding-top: 20px; font-size: 12px; line-height: 18px; color: #7c7c7c; }
+	.footer { padding-top: 24px; }
+	.footer td { border-top: 1px solid #ededed; padding-top: 16px; font-size: 12px; line-height: 18px; color: #7c7c7c; }
 </style>
 <table class="page" width="100%" cellpadding="0" cellspacing="0" role="presentation">
 	<tr>
