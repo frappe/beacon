@@ -1,16 +1,17 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
 import { onUnmounted, ref, toValue, watch } from 'vue'
 
-import { demoCall, demoState } from '@/demo.ts'
-
 type Params = Record<string, string>
 
 const query = (params: Params) => new URLSearchParams(params)
 
 export const call = async <T>(method: string, params: Params = {}): Promise<T> => {
-  const demo = demoState()
+  if (import.meta.env.DEV) {
+    const { demoCall, demoState } = await import('@/demo.ts')
+    const demo = demoState()
 
-  if (demo) return demoCall(method, demo, params) as T
+    if (demo) return demoCall(method, demo, params) as T
+  }
 
   const response = await fetch(`/api/method/beacon.api.status.${method}?${query(params)}`, {
     headers: { Accept: 'application/json' },

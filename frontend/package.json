@@ -26,6 +26,7 @@
 		"vue-tsc": "^3.3.14"
 	},
 	"resolutions": {
+		"postcss": "8.5.33",
 		"reka-ui": "2.10.4"
 	}
 }
