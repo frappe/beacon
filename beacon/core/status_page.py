@@ -78,7 +78,9 @@ class StatusPage:
 		days = self._get_days()
 		visible_services = self._get_services()
 		declared_services = [service for service in visible_services if service.measurement == "Declared"]
-		self.declared_days = self._get_declared_days(declared_services) if declared_services else {}
+		history = self._get_history_impacts()
+		self.declared_days = self._get_declared_days(declared_services, history) if declared_services else {}
+		self.day_incidents = self._get_day_incidents(history)
 		self.states = self._get_states()
 
 		regions = []
@@ -295,7 +297,10 @@ class StatusPage:
 				**row,
 				"status": impact,
 				"declared_since": str(getdate(service.creation)),
-				"days": [{"date": date, **minutes} for date, minutes in sorted(history.items())],
+				"days": [
+					{"date": date, **minutes, "incidents": self._get_incidents_on(service.name, region, date)}
+					for date, minutes in sorted(history.items())
+				],
 			}
 
 		state = self.states.get((service.name, region)) or frappe._dict(status="Unknown")
@@ -319,17 +324,15 @@ class StatusPage:
 					"date": str(day.date),
 					"uptime": round(100 * day.good / day.valid, 3) if day.valid else None,
 					**{field: day[field] for field in DAY_MINUTE_FIELDS},
+					"incidents": self._get_incidents_on(service.name, region, str(day.date)),
 				}
 				for day in history
 			],
 		}
 
-	def _get_declared_days(
-		self, services: list[frappe._dict]
-	) -> dict[tuple[str, str], dict[str, dict[str, int]]]:
-		"""For each (service, region), the minutes of each published impact on each UTC day of the history.
-		A blank region means every region. An open incident counts until now. Maintenance counts from its
-		scheduled start."""
+	def _get_history_impacts(self) -> list[tuple[frappe._dict, frappe._dict]]:
+		"""Each affected service row of a public incident in the history, with its incident, clipped to the history.
+		An open incident counts until now. Maintenance counts from its scheduled start."""
 		now = now_datetime()
 		start = get_datetime(add_days(getdate(), -HISTORY_DAYS + 1))
 		incidents = {
@@ -338,20 +341,34 @@ class StatusPage:
 				"Beacon Incident",
 				filters={"visibility": "Public", "status": ("not in", ("Merged", "Cancelled", "Scheduled"))},
 				or_filters=[["resolved_at", "is", "not set"], ["resolved_at", ">=", start]],
-				fields=["name", "creation", "scheduled_start", "resolved_at"],
+				fields=["name", "public_id", "title", "creation", "scheduled_start", "resolved_at"],
+				order_by="creation asc",
 			)
 		}
+		for incident in incidents.values():
+			incident.begin = max(get_datetime(incident.scheduled_start or incident.creation), start)
+			incident.end = get_datetime(incident.resolved_at) if incident.resolved_at else now
+
+		return [
+			(incidents[row.parent], row)
+			for row in frappe.get_all(
+				"Beacon Incident Service",
+				filters={"parent": ("in", list(incidents) or [""])},
+				fields=["parent", "service", "region", "impact"],
+			)
+			if incidents[row.parent].begin < incidents[row.parent].end
+		]
+
+	def _get_declared_days(
+		self, services: list[frappe._dict], history: list[tuple[frappe._dict, frappe._dict]]
+	) -> dict[tuple[str, str], dict[str, dict[str, int]]]:
+		"""For each (service, region), the minutes of each published impact on each UTC day of the history.
+		A blank region means every region."""
 		intervals: dict[str, list[tuple[datetime, datetime, str, str]]] = {}
-		for row in frappe.get_all(
-			"Beacon Incident Service",
-			filters={"parent": ("in", list(incidents) or [""])},
-			fields=["parent", "service", "region", "impact"],
-		):
-			incident = incidents[row.parent]
-			begin = max(get_datetime(incident.scheduled_start or incident.creation), start)
-			end = get_datetime(incident.resolved_at) if incident.resolved_at else now
-			if begin < end:
-				intervals.setdefault(row.service, []).append((begin, end, row.region or "", row.impact))
+		for incident, row in history:
+			intervals.setdefault(row.service, []).append(
+				(incident.begin, incident.end, row.region or "", row.impact)
+			)
 
 		days: dict[tuple[str, str], dict[str, dict[str, int]]] = {}
 		for service in services:
@@ -364,6 +381,29 @@ class StatusPage:
 				if items:
 					days[(service.name, region)] = _sum_impact_days(items)
 		return days
+
+	def _get_day_incidents(
+		self, history: list[tuple[frappe._dict, frappe._dict]]
+	) -> dict[tuple[str, str], dict[str, list[dict]]]:
+		"""For each (service, region), the public incidents that touched it on each UTC day. A blank region means
+		every region."""
+		days: dict[tuple[str, str], dict[str, list[dict]]] = {}
+		for incident, row in history:
+			link = {"id": incident.public_id, "title": incident.title}
+			day = incident.begin.date()
+			while day <= (incident.end - timedelta(microseconds=1)).date():
+				listed = days.setdefault((row.service, row.region or ""), {}).setdefault(str(day), [])
+				if link not in listed:
+					listed.append(link)
+				day += timedelta(days=1)
+		return days
+
+	def _get_incidents_on(self, service: str, region: str, date: str) -> list[dict]:
+		incidents = [
+			*self.day_incidents.get((service, region), {}).get(date, []),
+			*self.day_incidents.get((service, ""), {}).get(date, []),
+		]
+		return list({incident["id"]: incident for incident in incidents}.values())
 
 	@staticmethod
 	def _to_utc_iso(value: str | datetime | None) -> str | None:

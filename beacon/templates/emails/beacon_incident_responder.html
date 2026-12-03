@@ -1,16 +1,14 @@
 {% extends "templates/emails/beacon_base.html" %}
-{% import "templates/emails/beacon_base.html" as card %}
+{% import "templates/emails/beacon_macros.html" as ui with context %}
+{% set severity_tones = {"critical": "red", "high": "red", "medium": "amber", "resolved": "green"} %}
 {% block content %}
-<span class="beacon-pill beacon-pill-{{ pill_class }}">{{ pill | e }}</span>
-<h1>{{ title | e }}</h1>
-{% if note %}<p class="beacon-quote">{{ note | e }}</p>{% endif %}
-<p>{{ instruction | e }}</p>
-{{ card.facts(facts) }}
-{% if alerts %}
-<p class="beacon-label">Alerts</p>
-{% for alert in alerts %}<div class="beacon-item">{{ alert | e }}</div>{% endfor %}
-{% endif %}
-<br>
-{{ card.button("Open incident", url) }}
+{{ ui.header(title, status=pill, tone=severity_tones.get(pill_class, "gray")) }}
+{% if note %}{{ ui.message(note) }}{% endif %}
+{% if instruction %}{{ ui.text(instruction) }}{% endif %}
+{{ ui.timeline(updates) }}
+{{ ui.facts(facts) }}
+{{ ui.regions(regions, resolved=pill == "Resolved") }}
+{{ ui.list("Alerts", alerts) }}
+{{ ui.button("Open incident", url) }}
 {% endblock %}
-{% block footer %}You get this email because you are an active responder in Beacon Settings.{% endblock %}
+{% block footer %}You're getting this because you're an active responder in Beacon Settings.{% endblock %}
