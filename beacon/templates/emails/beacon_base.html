@@ -1,52 +1,54 @@
-{#- One report card: brand, a white card with the block content, and a footer. Every text value is escaped. -#}
+{#- Plain page: brand row, one 560px column, footer. Used by the incident and responder emails. -#}
+{% include "templates/emails/beacon_type.html" %}
 <style>
-	.beacon-page { background: #f3f4f6; padding: 28px 12px 32px; font-family: -apple-system, "Segoe UI", Inter, sans-serif; color: #171717; }
-	.beacon-brand { text-align: center; font-weight: 700; font-size: 19px; padding-bottom: 20px; }
-	.beacon-card { background: #ffffff; border-radius: 6px; padding: 28px 32px; text-align: left; }
-	.beacon-card h1 { font-size: 20px; line-height: 1.35; margin: 0 0 10px; }
-	.beacon-card p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #262626; }
-	.beacon-pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; margin-bottom: 12px; background: #e8f0fd; color: #1f4fb4; }
-	.beacon-pill-critical, .beacon-pill-high { background: #fde8e8; color: #b42318; }
-	.beacon-pill-medium { background: #fdf3d6; color: #8a6100; }
-	.beacon-pill-resolved { background: #e3f6ec; color: #167a49; }
-	.beacon-facts { width: 100%; border-collapse: collapse; margin: 6px 0 18px; font-size: 14px; }
-	.beacon-facts th, .beacon-facts td { padding: 7px 0; border-bottom: 1px solid #eeeeee; vertical-align: top; text-align: left; }
-	.beacon-facts th { color: #6b6b6b; width: 130px; font-weight: 400; }
-	.beacon-label { font-size: 13px; color: #6b6b6b; margin: 0 0 6px; }
-	.beacon-item { padding: 8px 12px; background: #f7f7f8; border-radius: 4px; margin-bottom: 6px; font-size: 14px; word-break: break-word; }
-	.beacon-item-note { color: #6b6b6b; float: right; padding-left: 12px; }
-	.beacon-quote { border-left: 3px solid #e5e5e5; padding: 2px 0 2px 12px; margin: 0 0 16px; font-size: 15px; line-height: 1.6; white-space: pre-wrap; }
-	.beacon-button { display: inline-block; background: #171717; color: #ffffff !important; text-decoration: none !important; padding: 9px 16px; border-radius: 6px; font-weight: 500 !important; font-size: 14px; }
-	.beacon-copy { font-size: 12px; color: #6b6b6b; margin: 12px 0 0; word-break: break-all; }
-	.beacon-copy a, .beacon-footer a { color: #171717; font-weight: 400 !important; }
-	.beacon-footer { border-top: 1px solid #e5e5e5; margin-top: 24px; padding-top: 16px; font-size: 12px; color: #7a7a7a; line-height: 1.55; }
-		.beacon-center { text-align: center; }
+	.page { background: #ffffff; padding: 40px 16px; color: #171717; }
+	.column { max-width: 560px; }
+	.brand { padding: 0 0 32px; font-size: 14px; font-weight: 600; letter-spacing: 0.015em; color: #171717; }
+	.brand img { vertical-align: middle; border-radius: 6px; }
+	.brand span { vertical-align: middle; padding-left: 8px; }
+	.badge { display: inline-block; font-size: 12px; font-weight: 500; letter-spacing: 0.015em; line-height: 20px; padding: 0 8px; border-radius: 6px; vertical-align: 3px; margin-left: 8px; }
+	.heading { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: 0.01em; color: #171717; }
+	.meta { margin: 6px 0 0; font-size: 13px; line-height: 20px; color: #7c7c7c; }
+	.text { margin: 16px 0 0; font-size: 14px; line-height: 22px; color: #383838; }
+	.quote { margin: 16px 0 0; padding: 12px 16px; border: 1px solid #ededed; border-radius: 8px; font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.015em; color: #171717; }
+	.card { width: 100%; margin-top: 28px; border: 1px solid #ededed; border-radius: 10px; border-collapse: separate; border-spacing: 0; }
+	.card .title { padding: 12px 16px; background: #f8f8f8; border-radius: 10px 10px 0 0; border-bottom: 1px solid #ededed; font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0.015em; color: #171717; }
+	.card .inner { padding: 16px; }
+	.thread td { vertical-align: top; }
+	.thread .rail { width: 20px; padding: 0; }
+	.thread .rail img { display: block; }
+	.thread .gap { width: 12px; padding: 0; }
+	.thread .status { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0.015em; color: #171717; }
+	.thread .time { font-size: 13px; line-height: 20px; color: #7c7c7c; text-align: right; white-space: nowrap; }
+	.thread .message { padding: 4px 0 16px; font-size: 14px; line-height: 21px; color: #383838; }
+	.thread .message.last { padding-bottom: 0; }
+	.thread .line { background-repeat: repeat-y; background-position: center 0; background-size: 2px 8px; }
+	.label { margin: 24px 0 8px; font-size: 13px; line-height: 20px; font-weight: 500; letter-spacing: 0.015em; color: #525252; }
+	.box { width: 100%; border: 1px solid #ededed; border-radius: 8px; border-collapse: separate; border-spacing: 0; }
+	.box td { padding: 10px 14px; font-size: 14px; line-height: 20px; color: #171717; }
+	.box tr + tr td { border-top: 1px solid #ededed; }
+	.box .region { font-weight: 500; letter-spacing: 0.015em; background: #f8f8f8; border-radius: 8px 8px 0 0; }
+	.box .note { color: #7c7c7c; text-align: right; white-space: nowrap; }
+	.dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 10px; vertical-align: 1px; }
+	.facts { width: 100%; margin-top: 20px; border-collapse: collapse; }
+	.facts td { padding: 9px 0; font-size: 14px; line-height: 20px; border-top: 1px solid #ededed; color: #171717; }
+	.facts td.key { width: 140px; color: #7c7c7c; }
+	.facts tr.first td { border-top: 0; }
+	.mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+	.button { display: inline-block; margin-top: 28px; padding: 4px 8px; background: #171717; border-radius: 8px; color: #ffffff !important; font-size: 14px; line-height: 20px; font-weight: 420; letter-spacing: 0.02em; text-decoration: none !important; }
+	.fallback { margin: 14px 0 0; font-size: 12px; line-height: 18px; color: #7c7c7c; word-break: break-all; }
+	.fallback a, .footer a { color: #525252; }
+	.footer { padding-top: 32px; }
+	.footer td { border-top: 1px solid #ededed; padding-top: 20px; font-size: 12px; line-height: 18px; color: #7c7c7c; }
 </style>
-<table class="beacon-page" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+<table class="page" width="100%" cellpadding="0" cellspacing="0" role="presentation">
 	<tr>
 		<td align="center">
-			<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 600px">
-				<tr><td class="beacon-brand">{{ brand | e }}</td></tr>
-				<tr>
-					<td class="beacon-card">
-						{% block content %}{% endblock %}
-						<div class="beacon-footer {{ 'beacon-center' if center else '' }}">{% block footer %}{% endblock %}</div>
-					</td>
-				</tr>
+			<table class="column" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+				<tr><td class="brand"><img src="{{ logo or '/assets/beacon/images/emails/frappe-cloud.png' }}" width="24" height="24" alt="" /><span>{{ brand | e }}</span></td></tr>
+				<tr><td>{% block content %}{% endblock %}</td></tr>
+				<tr><td class="footer"><table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td>{% block footer %}{% endblock %}</td></tr></table></td></tr>
 			</table>
 		</td>
 	</tr>
 </table>
-
-{% macro button(label, url, center=False) -%}
-<div class="{{ 'beacon-center' if center else '' }}">
-	<a class="beacon-button" href="{{ url | e }}">{{ label | e }}</a>
-	<p class="beacon-copy">Or copy this link: <a href="{{ url | e }}">{{ url | e }}</a></p>
-</div>
-{%- endmacro %}
-
-{% macro facts(rows) -%}
-<table class="beacon-facts" cellpadding="0" cellspacing="0" role="presentation">
-	{% for label, value in rows if value %}<tr><th scope="row">{{ label | e }}</th><td>{{ value | e }}</td></tr>{% endfor %}
-</table>
-{%- endmacro %}

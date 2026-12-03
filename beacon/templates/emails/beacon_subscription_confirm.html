@@ -1,9 +1,10 @@
-{% extends "templates/emails/beacon_base.html" %}
-{% import "templates/emails/beacon_base.html" as card %}
+{% extends "templates/emails/beacon_card_base.html" %}
+{% import "templates/emails/beacon_macros.html" as ui with context %}
 {% block content %}
-<h1>Confirm your updates</h1>
-<p>You asked for an email when we post an update on this incident:</p>
-<p class="beacon-quote">{{ title | e }}</p>
-{{ card.button("Confirm updates", url, center=True) }}
+{{ ui.header("Confirm your subscription") }}
+{{ ui.text("You'll get an email each time we post an update on this incident.") }}
+{{ ui.quote(title) }}
+{{ ui.button("Confirm subscription", url) }}
+{{ ui.fallback(url) }}
 {% endblock %}
-{% block footer %}If you did not ask for updates, ignore this email.{% endblock %}
+{% block footer %}If you didn't ask for this, ignore this email.{% endblock %}

@@ -1,0 +1,89 @@
+{#- Building blocks of the report emails. Every text value is escaped. Tone and icon names map to files in public/images/emails. -#}
+{% set tones = {
+	"red": {"dot": "#e03434", "ink": "#b41d1d", "soft": "#fff5f5"},
+	"amber": {"dot": "#df9310", "ink": "#bb6f0a", "soft": "#fdf8ed"},
+	"green": {"dot": "#43ac79", "ink": "#14804d", "soft": "#f0faf3"},
+	"blue": {"dot": "#0c8ef8", "ink": "#0475d3", "soft": "#f1f8fe"},
+	"gray": {"dot": "#999999", "ink": "#525252", "soft": "#f3f3f3"},
+} %}
+{% set status_tones = {"Investigating": "red", "Identified": "amber", "Monitoring": "blue", "Resolved": "green", "Scheduled": "blue", "In progress": "amber", "Completed": "green"} %}
+{% set impact_tones = {"Degraded": "amber", "Partial Outage": "red", "Major Outage": "red", "Maintenance": "blue"} %}
+{% set stage_icons = {"Investigating": "circle-dot-dashed-gray", "In progress": "circle-dot-dashed-gray", "Identified": "circle-dot-gray", "Monitoring": "circle-dot-gray", "Resolved": "circle-check-green", "Completed": "circle-check-green", "Scheduled": "clock-gray"} %}
+{% set images = "/assets/beacon/images/emails/" %}
+
+{% macro header(title, status=None, tone="gray", meta=[]) -%}
+<h1 class="heading">{{ title | e }}{% if status %}<span class="badge" style="background: {{ tones[tone].soft }}; color: {{ tones[tone].ink }}">{{ status | e }}</span>{% endif %}</h1>
+{% if meta %}<p class="meta">{% for label, value in meta if value %}{{ label | e }} {{ value | e }}{% if not loop.last %} &nbsp;·&nbsp; {% endif %}{% endfor %}</p>{% endif %}
+{%- endmacro %}
+
+{% macro text(value) -%}<p class="text">{{ value | e }}</p>{%- endmacro %}
+
+{% macro quote(value) -%}<div class="quote">{{ value | e }}</div>{%- endmacro %}
+
+{% macro message(value) -%}
+{% if not updates %}<p class="text">{{ value | e }}</p>{% endif %}
+{%- endmacro %}
+
+{% macro timeline(entries) -%}
+{% if entries %}
+<table class="card" cellpadding="0" cellspacing="0" role="presentation">
+	<tr><td class="title">Timeline</td></tr>
+	<tr><td class="inner">
+		<table class="thread" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+			{% for entry in entries %}
+			<tr>
+				<td class="rail"><img src="{{ images }}{{ stage_icons.get(entry.status, 'circle-dashed-gray') }}.png" width="20" height="20" alt="" /></td>
+				<td class="gap"></td>
+				<td class="status">{{ entry.status | e }}</td>
+				<td class="time">{{ entry.time | e }}</td>
+			</tr>
+			<tr>
+				<td class="rail line"{% if not loop.last %} style="background-image: url({{ images }}dash.png)"{% endif %}></td>
+				<td class="gap"></td>
+				<td class="message{{ ' last' if loop.last else '' }}" colspan="2">{{ entry.message | e }}</td>
+			</tr>
+			{% if not loop.last %}<tr><td colspan="4" style="height: 4px; padding: 0; font-size: 0; line-height: 0">&nbsp;</td></tr>{% endif %}
+			{% endfor %}
+		</table>
+	</td></tr>
+</table>
+{% endif %}
+{%- endmacro %}
+
+{% macro regions(groups, resolved=False) -%}
+{% if groups %}
+<p class="label">Affected services</p>
+<table class="box" cellpadding="0" cellspacing="0" role="presentation">
+	{% for group in groups %}
+	{% if group.name %}<tr><td class="region" colspan="2">{{ group.name | e }}</td></tr>{% endif %}
+	{% for service in group.services %}
+	<tr>
+		<td><span class="dot" style="background: {{ tones['green' if resolved else impact_tones.get(service.impact, 'gray')].dot }}"></span>{{ service.title | e }}</td>
+		<td class="note">{{ "Recovered" if resolved else service.impact | e }}</td>
+	</tr>
+	{% endfor %}
+	{% endfor %}
+</table>
+{% endif %}
+{%- endmacro %}
+
+{% macro facts(rows) -%}
+<table class="facts" cellpadding="0" cellspacing="0" role="presentation">
+	{% for label, value in rows if value %}<tr{% if loop.first %} class="first"{% endif %}><td class="key">{{ label | e }}</td><td>{{ value | e }}</td></tr>{% endfor %}
+</table>
+{%- endmacro %}
+
+{% macro list(label, items) -%}
+{% if items %}
+<p class="label">{{ label | e }}</p>
+<table class="box" cellpadding="0" cellspacing="0" role="presentation">
+	{% for item in items %}<tr><td class="mono">{{ item | e }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{%- endmacro %}
+
+{% macro button(label, url) -%}<a class="button" href="{{ url | e }}">{{ label | e }}</a>{%- endmacro %}
+
+{% macro fallback(url) -%}<p class="fallback">Or open this link: <a href="{{ url | e }}">{{ url | e }}</a></p>{%- endmacro %}
+
+{% macro link(label, url) -%}<a href="{{ url | e }}">{{ label | e }}</a>{%- endmacro %}
