@@ -3,7 +3,7 @@ import { Button, Tooltip, useColorScheme } from 'frappe-ui'
 import { watch } from 'vue'
 import { useCall } from '@/api.ts'
 import type { StatusData } from '@/types.ts'
-import logo from '../../beacon/public/images/logo.svg'
+import logo from '../../beacon/public/images/frappe-cloud.svg'
 
 const { colorScheme, resolvedColorScheme, setColorScheme, toggleColorScheme } = useColorScheme()
 
