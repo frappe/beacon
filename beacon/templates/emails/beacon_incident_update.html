@@ -1,15 +1,13 @@
 {% extends "templates/emails/beacon_base.html" %}
-{% import "templates/emails/beacon_base.html" as card %}
+{% import "templates/emails/beacon_macros.html" as ui with context %}
+{% set tone = tone or ui.status_tones.get(status, "gray") %}
+{% set meta = meta or (facts | selectattr(0, "in", ["Started", "Resolved"]) | list) %}
+{% set groups = regions or ([{"name": "", "services": services}] if services else []) %}
 {% block content %}
-<span class="beacon-pill beacon-pill-{{ pill_class }}">{{ status | e }}</span>
-<h1>{{ title | e }}</h1>
-<p class="beacon-quote">{{ message | e }}</p>
-{{ card.facts(facts) }}
-{% if services %}
-<p class="beacon-label">Affected services</p>
-{% for service in services %}<div class="beacon-item"><span class="beacon-item-note">{{ service.impact | e }}</span>{{ service.title | e }}</div>{% endfor %}
-{% endif %}
-<br>
-{{ card.button("View incident", url, center=True) }}
+{{ ui.header(title, status=status, tone=tone, meta=meta) }}
+{{ ui.message(message) }}
+{{ ui.timeline(updates) }}
+{{ ui.regions(groups, resolved=status == "Resolved") }}
+{{ ui.button("View incident", url) }}
 {% endblock %}
-{% block footer %}You asked for updates on this incident. <a href="{{ unsubscribe_url | e }}">Unsubscribe</a>.{% endblock %}
+{% block footer %}You're getting this because you subscribed to this incident. {{ ui.link("Unsubscribe", unsubscribe_url) }}.{% endblock %}
