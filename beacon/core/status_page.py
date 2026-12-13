@@ -74,14 +74,16 @@ class StatusPage:
 	def get_status(self) -> dict:
 		settings = frappe.get_cached_doc("Beacon Settings")
 		incidents = self._get_open_published_incidents()
-		impacts = PublishedImpact()
-		days = self._get_days()
 		visible_services = self._get_services()
 		declared_services = [service for service in visible_services if service.measurement == "Declared"]
 		history = self._get_history_impacts()
-		self.declared_days = self._get_declared_days(declared_services, history) if declared_services else {}
-		self.day_incidents = self._get_day_incidents(history)
-		self.states = self._get_states()
+		context = frappe._dict(
+			impacts=PublishedImpact(),
+			days=self._get_days(),
+			declared_days=self._get_declared_days(declared_services, history) if declared_services else {},
+			day_incidents=self._get_day_incidents(history),
+			states=self._get_states(),
+		)
 
 		regions = []
 		for region in frappe.get_all(
@@ -91,7 +93,7 @@ class StatusPage:
 			order_by="sort_order asc, title asc",
 		):
 			services = [
-				self._get_service(service, region.name, impacts, days)
+				self._get_service(service, region.name, context)
 				for service in visible_services
 				if service.scope == "Region" and region.name in service.region_names
 			]
@@ -106,7 +108,7 @@ class StatusPage:
 				)
 
 		global_services = [
-			self._get_service(service, service.query_region, impacts, days)
+			self._get_service(service, service.query_region, context)
 			for service in visible_services
 			if service.scope == "Global"
 		]
@@ -281,8 +283,8 @@ class StatusPage:
 			days.setdefault((day.service, day.region), []).append(day)
 		return days
 
-	def _get_service(self, service: frappe._dict, region: str, impacts: PublishedImpact, days: dict) -> dict:
-		impact = impacts.get(service.name, region)
+	def _get_service(self, service: frappe._dict, region: str, context: frappe._dict) -> dict:
+		impact = context.impacts.get(service.name, region)
 		row = {
 			"service": service.name,
 			"title": service.title,
@@ -292,22 +294,28 @@ class StatusPage:
 			"history_days": HISTORY_DAYS,
 		}
 		if service.measurement == "Declared":
-			history = self.declared_days.get((service.name, region), {})
+			history = context.declared_days.get((service.name, region), {})
 			return {
 				**row,
 				"status": impact,
 				"declared_since": str(getdate(service.creation)),
 				"days": [
-					{"date": date, **minutes, "incidents": self._get_incidents_on(service.name, region, date)}
+					{
+						"date": date,
+						**minutes,
+						"incidents": self._get_incidents_on(
+							context.day_incidents, service.name, region, date
+						),
+					}
 					for date, minutes in sorted(history.items())
 				],
 			}
 
-		state = self.states.get((service.name, region)) or frappe._dict(status="Unknown")
+		state = context.states.get((service.name, region)) or frappe._dict(status="Unknown")
 		age = now_datetime() - get_datetime(state.checked_at) if state.checked_at else None
 		stale = age is None or age < timedelta(0) or age > MEASUREMENT_MAX_AGE
 		measured_status = "Unknown" if stale else state.status
-		history = days.get((service.name, region), [])
+		history = context.days.get((service.name, region), [])
 		good, valid = sum(day.good for day in history), sum(day.valid for day in history)
 		return {
 			**row,
@@ -324,7 +332,9 @@ class StatusPage:
 					"date": str(day.date),
 					"uptime": round(100 * day.good / day.valid, 3) if day.valid else None,
 					**{field: day[field] for field in DAY_MINUTE_FIELDS},
-					"incidents": self._get_incidents_on(service.name, region, str(day.date)),
+					"incidents": self._get_incidents_on(
+						context.day_incidents, service.name, region, str(day.date)
+					),
 				}
 				for day in history
 			],
@@ -398,10 +408,11 @@ class StatusPage:
 				day += timedelta(days=1)
 		return days
 
-	def _get_incidents_on(self, service: str, region: str, date: str) -> list[dict]:
+	@staticmethod
+	def _get_incidents_on(day_incidents: dict, service: str, region: str, date: str) -> list[dict]:
 		incidents = [
-			*self.day_incidents.get((service, region), {}).get(date, []),
-			*self.day_incidents.get((service, ""), {}).get(date, []),
+			*day_incidents.get((service, region), {}).get(date, []),
+			*day_incidents.get((service, ""), {}).get(date, []),
 		]
 		return list({incident["id"]: incident for incident in incidents}.values())
 

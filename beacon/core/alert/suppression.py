@@ -75,18 +75,9 @@ class AlertSuppression:
 		if not maintenances:
 			return []
 
-		matches: dict[str, list[ResourceMatch]] = {}
-		for row in frappe.get_all(
-			"Beacon Incident Scope",
-			filters={
-				"parenttype": "Beacon Incident",
-				"parent": ("in", [maintenance.name for maintenance in maintenances]),
-				"region": self.region,
-			},
-			fields=["parent", "region", "resource_type", "resource_id", "include_descendants"],
-		):
-			matches.setdefault(row.parent, []).append(ResourceMatch.from_row(row))
-
+		matches = ResourceMatch.load_for_incidents(
+			[maintenance.name for maintenance in maintenances], self.region
+		)
 		for maintenance in maintenances:
 			maintenance.matches = matches.get(maintenance.name, [])
 		return [maintenance for maintenance in maintenances if maintenance.matches]

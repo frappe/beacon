@@ -42,20 +42,18 @@ class IncidentEmail:
 			return f"[Resolved] {incident.title}", self._with_incident(args)
 
 		facts.append(("Regions", ", ".join(self._get_regions())))
+		instruction = "If you take it, open the incident and select Acknowledge."
+		if page_round and incident.next_page_at:
+			instruction += (
+				f" If nobody acknowledges by {self._format(incident.next_page_at)}, Beacon notifies again."
+			)
 		args = {
 			"pill": f"{incident.severity}, {incident.status}",
 			"pill_class": SEVERITY_PILLS.get(incident.severity, ""),
+			"instruction": instruction,
+			"facts": [*facts, ("Round", str(page_round))] if page_round else facts,
+			"alerts": self._get_alert_titles(),
 		}
-		if page_round:
-			instruction = "If you take it, open the incident and select Acknowledge."
-			if incident.next_page_at:
-				instruction += f" If nobody acknowledges by {self._format(incident.next_page_at)}, Beacon notifies again."
-			args["instruction"] = instruction
-			args["facts"] = [*facts, ("Round", str(page_round))]
-		else:
-			args["instruction"] = "If you take it, open the incident and select Acknowledge."
-			args["facts"] = facts
-		args["alerts"] = self._get_alert_titles()
 		return f"[{incident.severity}] {incident.title}", self._with_incident(args)
 
 	def get_update_email(self, update: dict, page_url: str, unsubscribe_url: str) -> tuple[str, dict]:
