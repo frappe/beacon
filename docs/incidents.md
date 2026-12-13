@@ -14,16 +14,17 @@ A person decides what customers see. Beacon never publishes an incident and neve
 
 ## The incident rule
 
-After each rule evaluation and each region run, every Firing alert that is not suppressed belongs to an open incident. The coordinator holds one lock for each region while it applies this rule.
+After each rule evaluation and each region run, every Firing Medium, High or Critical alert that is not suppressed belongs to an open incident. The coordinator holds one lock for each region while it applies this rule. Low alerts do not open or hold incidents; non-burn Low alerts post to chat once when they fire.
 
 For each Firing alert without an incident, the coordinator tries these steps in order. It stops at the first step that finds an incident.
 
-1. **Cover.** An open incident has a scope row that covers the resource of the alert, or a parent of it. The alert joins that incident. An alert on the region resource is never covered, because all region-level rules report on it. It joins by pair or rule only.
-2. **Pair.** Each minute, the service measurement keeps the resources that sent bad events (the bad reporters). A burn alert joins an open incident in its region that has a cause alert on a bad reporter of its service or on a parent of one. A cause alert on such a resource joins an open incident that has only burn alerts, and adds its resource to the scope. Alerts that are not related in this way do not pair.
-3. **Rule.** An open incident in the region has an alert of the same rule, and it is Triggered or younger than 30 minutes. The alert joins it. An older, acknowledged incident does not take a second outage.
-4. **Create.** Beacon creates an Internal incident in Triggered. When the resource has no parent, notifications start at once. Else notifications wait for the notification delay (90 seconds), so an incident of the parent can take the alert first.
+1. **Cover.** An open incident has a scope row that covers the resource of the alert, or a parent of it while the incident is younger than 30 minutes or still has a firing alert on that parent. The alert joins that incident. An alert on the region resource is never covered, because all region-level rules report on it. It joins by dependency, pair or rule only.
+2. **Depends on.** The alert's rule names one or more cause rules in `depends_on`, and an open incident in the region has a firing alert of one of those rules. The alert joins that incident.
+3. **Pair.** Each minute, the service measurement keeps the resources that sent bad events (the bad reporters). A burn alert joins an open incident in its region that has a cause alert on a bad reporter of its service or on a parent of one. A cause alert on such a resource joins an open incident that has only burn alerts, and adds its resource to the scope. Alerts that are not related in this way do not pair.
+4. **Rule.** An open incident in the region has an alert of the same rule, and it is younger than 30 minutes. The alert joins it. An older incident does not take a second outage.
+5. **Create.** Beacon creates an Internal incident in Triggered. When the resource has no parent, notifications start at once. Else notifications wait for the notification delay (90 seconds), so an incident of the parent can take the alert first.
 
-The coordinator posts one chat message for each incident in each run, with the alerts that joined. An alert of a rule and resource that the incident already has joins silently, because the same problem fired again. When an alert raises the severity, Beacon announces it and pages again. A firing alert that gets worse after it joins raises its incident in the same way. When an alert joins an incident in Monitoring, the incident goes back to Investigating and pages again.
+The coordinator posts one chat message for each incident in each run, with the alerts that joined. An alert of a rule and resource that is already open on the incident or fired in the last 30 minutes joins silently, because the same problem fired again. When an alert raises the severity, Beacon announces it and pages again. A firing alert that gets worse after it joins raises its incident in the same way. When an alert joins an incident in Monitoring, the incident goes back to Investigating and pages again.
 
 ## Scope
 

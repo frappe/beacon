@@ -6,15 +6,13 @@ from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import frappe
-from frappe import _
-from frappe.model import table_fields
-from frappe.model.document import Document
 from frappe.utils import now_datetime
 
 from beacon.core.alert.endpoint_check import ENDPOINT_KINDS
 from beacon.core.alert.evaluation_schedule import EvaluationSchedule
 from beacon.core.alert.rule_evaluator import RuleQuery
 from beacon.core.alert.rules import BURN_KIND, AlertRules
+from beacon.core.alert.states import PAGED_SEVERITIES
 from beacon.core.exceptions import ClickHouseError, DefinitionSourceError, RuleContractError
 from beacon.core.github_client import GitHubClient
 from beacon.core.resource.charts import ChartQuery
@@ -41,6 +39,7 @@ RULE_HEADER_FIELDS = {
 	"pending_for": int,
 	"resolve_after": int,
 	"scope_includes_descendants": int,
+	"depends_on": str,
 	"charts": str,
 }
 ENDPOINT_HEADER_FIELDS = {
@@ -56,8 +55,6 @@ HTTP_HEADER_FIELDS = {**ENDPOINT_HEADER_FIELDS, "url": str, "expected_status": i
 TLS_HEADER_FIELDS = {**ENDPOINT_HEADER_FIELDS, "host": str, "minimum_days_left": int}
 # The region header of an HTTP or TLS file names one region, or all for every active region. A file can leave it out, and Desk sets the Regions.
 ALL_REGIONS = "all"
-# A rule that pages must tell the responder what to do.
-PAGING_SEVERITIES = ("High", "Critical")
 SERVICE_HEADER_FIELDS = {
 	"title": str,
 	"description": str,
@@ -84,10 +81,7 @@ CHART_HEADER_FIELDS = {
 	"sort_order": int,
 }
 
-LAYOUT_FIELD_TYPES = ("Tab Break", "Section Break", "Column Break", "HTML")
 # The fields that Desk can change on a record from a file. The query region of a global service and the regions of an endpoint check depend on the site, so a file can leave them out.
-DESK_FIELDS = {"Beacon Alert Rule": ("enabled", "query_region")}
-ENDPOINT_DESK_FIELDS = ("enabled", "regions")
 RULE_KINDS = ("SQL", "HTTP", "TLS")
 DEFINITION_FILES = {
 	"rules": {
@@ -154,9 +148,20 @@ class DefinitionFile:
 				"sli_query": self.query,
 			}
 		if self.kind == "SQL":
-			return {"charts": "", **self.values, "kind": "SQL", "query": self.query, "regions": []}
+			return {
+				"charts": "",
+				"depends_on": "",
+				**self.values,
+				"kind": "SQL",
+				"query": self.query,
+				"regions": [],
+			}
 
-		values = {"charts": "", **{name: value for name, value in self.values.items() if name != "region"}}
+		values = {
+			"charts": "",
+			"depends_on": "",
+			**{name: value for name, value in self.values.items() if name != "region"},
+		}
 		region = self.values.get("region")
 		if region:
 			values["regions"] = [] if region == ALL_REGIONS else [{"region": region}]
@@ -289,7 +294,7 @@ class SourceSync:
 			+ [
 				f"{file.path}: a {file.values['severity']} rule notifies, so add a runbook_url."
 				for file in files
-				if file.values.get("severity") in PAGING_SEVERITIES and not file.values.get("runbook_url")
+				if file.values.get("severity") in PAGED_SEVERITIES and not file.values.get("runbook_url")
 			]
 			+ [
 				f"{file.path}: no chart has the key {key}. Check charts."
@@ -304,11 +309,19 @@ class SourceSync:
 			]
 		)
 
+	@staticmethod
+	def _check_unique_keys(files: list[DefinitionFile]) -> None:
+		keys = [file.key for file in files]
+		for file in files:
+			if keys.count(file.key) > 1:
+				raise DefinitionSourceError(f"{file.path}: another file has the name {file.key}.")
+
 	def _check_owners(self, files: list[DefinitionFile]) -> None:
 		"""A name belongs to one source. A file cannot take a Built In rule.
 
 		A Custom rule has no owner yet. A source takes a name over when the old source removed its file or is no longer configured, so a rule can move between repositories.
 		"""
+		self._check_unique_keys(files)
 		owners = {
 			row.name: row.source
 			for row in frappe.get_all(
@@ -319,16 +332,14 @@ class SourceSync:
 			if not row.source or (row.source in self.repositories and not row.is_removed)
 		}
 		custom = set(frappe.get_all("Beacon Alert Rule", filters={"is_custom": 1}, pluck="name"))
-		keys = [file.key for file in files]
 		for file in files:
-			if keys.count(file.key) > 1:
-				raise DefinitionSourceError(f"{file.path}: another file has the name {file.key}.")
 			if file.key in owners and owners[file.key] != self.repository and file.key not in custom:
 				owner = owners[file.key] or "Beacon"
 				raise DefinitionSourceError(f"{file.path}: the name {file.key} belongs to {owner}.")
 
 	def _check_chart_owners(self, charts: list[DefinitionFile]) -> None:
 		"""A chart name belongs to one source. A chart may share a name with a rule."""
+		self._check_unique_keys(charts)
 		owners = {
 			row.name: row.source
 			for row in frappe.get_all(
@@ -337,10 +348,7 @@ class SourceSync:
 				fields=["name", "source"],
 			)
 		}
-		keys = [chart.key for chart in charts]
 		for chart in charts:
-			if keys.count(chart.key) > 1:
-				raise DefinitionSourceError(f"{chart.path}: another file has the name {chart.key}.")
 			owner = owners.get(chart.key)
 			if owner and owner != self.repository and owner in self.repositories:
 				raise DefinitionSourceError(f"{chart.path}: the chart {chart.key} belongs to {owner}.")
@@ -474,39 +482,3 @@ def create_built_in_rules() -> None:
 		doc.flags.loading_definitions = True
 		doc.save(ignore_permissions=True)
 	EvaluationSchedule().sync()
-
-
-def check_desk_change(doc: Document) -> None:
-	"""Rules and services come from definition sources, where Desk can change only DESK_FIELDS. A rule made in Desk is Custom."""
-	if doc.flags.loading_definitions:
-		return
-	if doc.is_new() and doc.meta.has_field("is_custom"):
-		doc.is_custom = 1
-	if doc.get("is_custom"):
-		return
-	if doc.is_new():
-		frappe.throw(_("Add a file to a definition source, then sync it in Beacon Settings."))
-	editable = ENDPOINT_DESK_FIELDS if doc.get("kind") in ENDPOINT_KINDS else DESK_FIELDS[doc.doctype]
-	if any(
-		_has_value_changed(doc, df)
-		for df in doc.meta.fields
-		if df.fieldtype not in LAYOUT_FIELD_TYPES and df.fieldname not in editable
-	):
-		labels = ", ".join(_(doc.meta.get_label(field)) for field in editable)
-		frappe.throw(
-			_("This comes from {0}. You can only change {1} here.").format(doc.source or "Beacon", labels)
-		)
-
-
-def _has_value_changed(doc: Document, df) -> bool:
-	"""Frappe compares table rows by identity, so compare their values."""
-	if df.fieldtype not in table_fields:
-		return doc.has_value_changed(df.fieldname)
-
-	def rows(record: Document) -> list[dict]:
-		return [
-			row.as_dict(no_default_fields=True, no_child_table_fields=True)
-			for row in record.get(df.fieldname)
-		]
-
-	return rows(doc) != rows(doc.get_doc_before_save())

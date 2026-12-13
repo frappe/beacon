@@ -68,16 +68,8 @@ class RegionMeasurementContext:
 		if not incidents:
 			return []
 
-		rows = frappe.get_all(
-			"Beacon Incident Scope",
-			filters={
-				"parent": ("in", incidents),
-				"parenttype": "Beacon Incident",
-				"region": self.region.name,
-			},
-			fields=["region", "resource_type", "resource_id", "include_descendants"],
-		)
-		return [ResourceMatch.from_row(row) for row in rows]
+		matches = ResourceMatch.load_for_incidents(incidents, self.region.name)
+		return [match for item_matches in matches.values() for match in item_matches]
 
 
 class ServiceMeasurement:
@@ -111,7 +103,8 @@ class ServiceMeasurement:
 
 		self.state.checked_at = self.now
 		self.state.last_counted_minute = self.minute
-		self.state.last_ratio = sample.ratio if sample else None
+		if sample and sample.ratio is not None:
+			self.state.last_ratio = sample.ratio
 		# Incident matching reads them to pair a burn alert with the incident of its cause.
 		self.state.bad_reporters = "\n".join(sample.bad_resources) if sample else ""
 		self._reconcile_burn_alerts()
@@ -161,8 +154,10 @@ class ServiceMeasurement:
 	def _compute_status(self, sample: ServiceSample | None, impact: str) -> str:
 		if impact == "Maintenance":
 			return "Maintenance"
-		if self.context.region.telemetry_state != "OK" or not sample or sample.ratio is None:
+		if self.context.region.telemetry_state != "OK" or not sample:
 			return "Unknown"
+		if sample.ratio is None:
+			return self.state.status if self.state.status not in ("Unknown", "Maintenance") else "Operational"
 		return ServiceStatus.from_ratio(sample.ratio, self.service.major_outage_below)
 
 	def _reconcile_burn_alerts(self) -> None:

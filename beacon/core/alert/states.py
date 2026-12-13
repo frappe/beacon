@@ -2,6 +2,7 @@ from __future__ import annotations
 
 OPEN_ALERT_STATUSES = ("Pending", "Firing")
 SEVERITIES = ("Low", "Medium", "High", "Critical")
+INCIDENT_SEVERITIES = ("Medium", "High", "Critical")
 PAGED_SEVERITIES = ("High", "Critical")
 
 

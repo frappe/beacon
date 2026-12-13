@@ -3,12 +3,12 @@ from __future__ import annotations
 import frappe
 from frappe.utils import now_datetime
 
-from beacon.beacon.doctype.beacon_incident.beacon_incident import OPEN_STATUSES, SCOPE_FIELDS, BeaconIncident
+from beacon.beacon.doctype.beacon_incident.beacon_incident import OPEN_STATUSES, BeaconIncident
 from beacon.beacon.doctype.beacon_notification.beacon_notification import BeaconNotification
 from beacon.core.alert.rules import AlertRules
-from beacon.core.alert.states import OPEN_ALERT_STATUSES, Severity
+from beacon.core.alert.states import INCIDENT_SEVERITIES, OPEN_ALERT_STATUSES, Severity
 from beacon.core.incident.chat_message import ChatMessage
-from beacon.core.incident.matcher import IncidentMatcher, OpenIncident, Placement
+from beacon.core.incident.matcher import YOUNG_INCIDENT, IncidentMatcher, OpenIncident, Placement
 from beacon.core.resource.registry import ResourceMatch, ResourceRegistry
 from beacon.core.transaction import RecordTransaction
 
@@ -29,6 +29,7 @@ class IncidentCoordinator:
 
 			self.registry = ResourceRegistry(self.region)
 			self.burn_resources = self._load_burn_resources()
+			self.depends_on = self._load_depends_on()
 			self.joined: dict[str, str] = {}
 			RecordTransaction.run_each(
 				"Beacon Alert",
@@ -53,7 +54,11 @@ class IncidentCoordinator:
 
 		is_burn = alert.rule in self.burn_rules
 		placement = IncidentMatcher(self._load_open_incidents(), self.now).find(
-			resource, alert.rule, is_burn, self._get_related_resources(alert, is_burn)
+			resource,
+			alert.rule,
+			is_burn,
+			self._get_related_resources(alert, is_burn),
+			self.depends_on.get(alert.rule, frozenset()),
 		)
 		if placement:
 			self._join(name, placement, resource)
@@ -68,10 +73,11 @@ class IncidentCoordinator:
 		if not (incident.is_open and alert.is_orphan):
 			return
 
-		# A worse alert has its own message. The same problem firing again adds nothing to read.
+		# A worse alert has its own message. An alert still open or recently fired stays quiet.
+		base = {"incident": incident.name, "rule": alert.rule, "resource": alert.resource}
 		is_known = frappe.db.exists(
-			"Beacon Alert", {"incident": incident.name, "rule": alert.rule, "resource": alert.resource}
-		)
+			"Beacon Alert", {**base, "status": ("in", OPEN_ALERT_STATUSES)}
+		) or frappe.db.exists("Beacon Alert", {**base, "fired_at": (">=", self.now - YOUNG_INCIDENT)})
 		is_worse = Severity.is_higher(alert.severity, incident.severity)
 		incident.add_alert(alert, resource if placement.add_scope else None)
 		if not (is_worse or is_known):
@@ -103,11 +109,11 @@ class IncidentCoordinator:
 	def _open(self, name: str, resource: frappe._dict) -> None:
 		alert = frappe.get_doc("Beacon Alert", name, for_update=True)
 		if alert.is_orphan:
-			self._take_covered_alerts(BeaconIncident.open_for(alert, resource).name)
+			self._take_covered_alerts(BeaconIncident.open_for(alert, resource).name, alert.rule)
 
-	def _take_covered_alerts(self, name: str) -> None:
-		"""Move the alerts that the new incident covers out of the open, unacknowledged, Internal
-		incidents. An incident with no open alert left closes as Merged."""
+	def _take_covered_alerts(self, name: str, rule: str) -> None:
+		"""Move alerts that the new incident covers or that depend on its rule out of open, unacknowledged,
+		Internal incidents. An incident with no open alert left closes as Merged."""
 		incidents = self._load_open_incidents()
 		new = next(item for item in incidents if item.name == name)
 		for other in incidents:
@@ -117,9 +123,14 @@ class IncidentCoordinator:
 			alerts = frappe.get_all(
 				"Beacon Alert",
 				filters={"incident": other.name, "status": ("in", OPEN_ALERT_STATUSES)},
-				fields=["name", "resource"],
+				fields=["name", "rule", "resource"],
 			)
-			covered = [alert.name for alert in alerts if new.covers(self.registry.get(alert.resource))]
+			covered = [
+				alert.name
+				for alert in alerts
+				if new.covers(self.registry.get(alert.resource), self.now)
+				or rule in self.depends_on.get(alert.rule, ())
+			]
 			if not covered:
 				continue
 
@@ -162,6 +173,16 @@ class IncidentCoordinator:
 			burn_resources[state.service] = resources
 		return burn_resources
 
+	def _load_depends_on(self) -> dict[str, set[str]]:
+		return {
+			row.name: set(AlertRules.split_list(row.depends_on))
+			for row in frappe.get_all(
+				"Beacon Alert Rule",
+				filters={"depends_on": ("is", "set")},
+				fields=["name", "depends_on"],
+			)
+		}
+
 	def _load_orphan_alerts(self) -> dict[str, frappe._dict]:
 		"""The alerts to place, oldest first, and cause alerts before burn alerts."""
 		alerts = frappe.get_all(
@@ -171,6 +192,7 @@ class IncidentCoordinator:
 				"status": "Firing",
 				"suppressed": 0,
 				"incident": ("is", "not set"),
+				"severity": ("in", INCIDENT_SEVERITIES),
 			},
 			fields=["name", "rule", "resource"],
 			order_by="fired_at asc",
@@ -186,21 +208,17 @@ class IncidentCoordinator:
 			for incident in frappe.get_all(
 				"Beacon Incident",
 				filters={"type": "Incident", "status": ("in", OPEN_STATUSES)},
-				fields=["name", "status", "visibility", "acknowledged_at", "creation"],
+				fields=["name", "visibility", "acknowledged_at", "creation"],
 				order_by="creation desc",
 			)
 		}
-		names = list(incidents) or [""]
-		for scope in frappe.get_all(
-			"Beacon Incident Scope",
-			filters={"parenttype": "Beacon Incident", "parent": ("in", names), "region": self.region},
-			fields=["parent", *SCOPE_FIELDS],
-		):
-			incidents[scope.parent].matches.append(ResourceMatch.from_row(scope))
+		names = list(incidents)
+		for parent, matches in ResourceMatch.load_for_incidents(names, self.region).items():
+			incidents[parent].matches = matches
 
 		for alert in frappe.get_all(
 			"Beacon Alert",
-			filters={"incident": ("in", names), "region": self.region},
+			filters={"incident": ("in", names or [""]), "region": self.region},
 			fields=["incident", "rule", "resource", "status"],
 		):
 			is_burn = alert.rule in self.burn_rules

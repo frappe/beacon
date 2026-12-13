@@ -45,6 +45,7 @@
   "regions_column",
   "regions",
   "scope_includes_descendants",
+  "depends_on",
   "advanced_section",
   "rule_key",
   "advanced_column",
@@ -250,6 +251,14 @@
    "fieldname": "scope_includes_descendants",
    "fieldtype": "Check",
    "label": "Include Child Resources",
+   "show_description_on_click": 1
+  },
+  {
+   "depends_on": "eval:doc.kind != 'SLO Burn'",
+   "description": "Comma-separated rule keys. Joins an open incident of those rules.",
+   "fieldname": "depends_on",
+   "fieldtype": "Data",
+   "label": "Depends On",
    "show_description_on_click": 1
   },
   {
