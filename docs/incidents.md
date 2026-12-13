@@ -82,6 +82,8 @@ A public update shows on the status page. Visitors can follow one published inci
 
 When an incident resolves, Beacon marks a postmortem as required for an incident that is public or Critical, that is High and took more than 1 hour, or that a customer found first. It starts the postmortem from a template. Beacon posts to chat one reminder at 3 days and one at 7 days after the resolve, for each required postmortem that is still empty. A missed daily run skips that reminder.
 
+Each day Beacon also posts to chat one table of the incidents that are open for more than a day, oldest first, with their severity, status and age. Triggered means that nobody acknowledged the incident.
+
 Write the action items in the RCA as a checklist: `[ ] Title - @assignee - issue link`. Mark one done with `[x]`. The template has one example.
 
 ## Maintenance

@@ -54,5 +54,9 @@ scheduler_events = {
 			"beacon.core.jobs.evaluate_due_rules",
 		],
 	},
-	"daily": ["beacon.core.jobs.delete_old_rows", "beacon.core.jobs.remind_postmortems"],
+	"daily": [
+		"beacon.core.jobs.delete_old_rows",
+		"beacon.core.jobs.remind_postmortems",
+		"beacon.core.jobs.remind_open_incidents",
+	],
 }

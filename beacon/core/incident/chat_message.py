@@ -36,6 +36,23 @@ class ChatMessage:
 		return "\n".join(lines)
 
 	@staticmethod
+	def incident_table(incidents: list[frappe._dict], now: datetime) -> str:
+		"""One row for each incident, from name, severity, status, creation and title. Triggered means nobody
+		acknowledged it."""
+		lines = ["| Incident | Severity | Status | Open for | Title |", "|---|---|---|---|---|"]
+		for incident in incidents:
+			cells = [
+				incident.severity,
+				incident.status,
+				f"{(now - incident.creation).days} days",
+				incident.title,
+			]
+			lines.append(
+				f"| {ChatMessage.link(incident.name)} | {' | '.join(ChatMessage._cell(cell) for cell in cells)} |"
+			)
+		return "\n".join(lines)
+
+	@staticmethod
 	def duration(start: datetime, end: datetime) -> str:
 		hours, minutes = divmod(int((end - start).total_seconds() // 60), 60)
 		return f"{hours} h {minutes} min" if hours else f"{minutes} min"
