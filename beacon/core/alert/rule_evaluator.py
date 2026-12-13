@@ -24,6 +24,7 @@ BROKEN_AFTER_ERRORS = 3
 ROW_COLUMNS = ("resource_id", "alert_key", "value", "detail")
 RULE_FIELDS = (
 	"name",
+	"kind",
 	"title",
 	"severity",
 	"resource_type",

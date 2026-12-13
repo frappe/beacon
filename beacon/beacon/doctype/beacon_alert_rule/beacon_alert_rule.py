@@ -5,6 +5,7 @@ from typing import Any
 
 import frappe
 from frappe import _
+from frappe.model import table_fields
 from frappe.model.document import Document
 
 from beacon.beacon.doctype.beacon_alert.beacon_alert import BeaconAlert
@@ -12,7 +13,6 @@ from beacon.core.alert.endpoint_check import ENDPOINT_KINDS, EndpointVariables, 
 from beacon.core.alert.evaluation_schedule import EvaluationSchedule
 from beacon.core.alert.rule_evaluator import RuleQuery
 from beacon.core.alert.rules import BURN_KIND, BURN_RESOLVE_AFTER_SECONDS
-from beacon.core.definitions import check_desk_change
 from beacon.core.exceptions import ClickHouseError, EndpointVariableError, RuleContractError
 from beacon.core.resource.clickhouse import ClickHouseClient
 from beacon.core.resource.regions import RegionSelection
@@ -22,6 +22,9 @@ from beacon.core.transaction import RecordTransaction, document_action
 
 TEST_SAMPLE_ROWS = 20
 CUSTOM_KINDS = ("SQL", "HTTP", "TLS")
+LAYOUT_FIELD_TYPES = ("Tab Break", "Section Break", "Column Break", "HTML")
+SERVICE_DESK_FIELDS = ("enabled", "query_region")
+ENDPOINT_DESK_FIELDS = ("enabled", "regions")
 
 
 class BeaconAlertRule(Document):
@@ -38,6 +41,7 @@ class BeaconAlertRule(Document):
 		from beacon.beacon.doctype.beacon_region_item.beacon_region_item import BeaconRegionItem
 
 		charts: DF.SmallText | None
+		depends_on: DF.Data | None
 		description: DF.SmallText | None
 		enabled: DF.Check
 		expected_status: DF.Int
@@ -76,7 +80,7 @@ class BeaconAlertRule(Document):
 	# end: auto-generated types
 
 	def validate(self) -> None:
-		check_desk_change(self)
+		self._check_desk_change()
 		if self.kind == BURN_KIND:
 			self._validate_service()
 		if self.is_custom and self.kind not in CUSTOM_KINDS:
@@ -181,3 +185,37 @@ class BeaconAlertRule(Document):
 			"target": target,
 			"result": get_failure(self, target) or _("The endpoint answers as expected."),
 		}
+
+	def _check_desk_change(self) -> None:
+		"""Rules and services come from definition sources, where Desk can change only a few fields."""
+		if self.flags.loading_definitions:
+			return
+		if self.is_new():
+			self.is_custom = 1
+		if self.is_custom:
+			return
+		editable = ENDPOINT_DESK_FIELDS if self.kind in ENDPOINT_KINDS else SERVICE_DESK_FIELDS
+		if any(
+			self._has_field_changed(df)
+			for df in self.meta.fields
+			if df.fieldtype not in LAYOUT_FIELD_TYPES and df.fieldname not in editable
+		):
+			labels = ", ".join(_(self.meta.get_label(field)) for field in editable)
+			frappe.throw(
+				_("This comes from {0}. You can only change {1} here.").format(
+					self.source or "Beacon", labels
+				)
+			)
+
+	def _has_field_changed(self, df) -> bool:
+		"""Frappe compares table rows by identity, so compare their values."""
+		if df.fieldtype not in table_fields:
+			return self.has_value_changed(df.fieldname)
+
+		def rows(record: Document) -> list[dict]:
+			return [
+				row.as_dict(no_default_fields=True, no_child_table_fields=True)
+				for row in record.get(df.fieldname)
+			]
+
+		return rows(self) != rows(self.get_doc_before_save())

@@ -27,9 +27,14 @@ class AlertRules:
 	@staticmethod
 	def get_resource_types(resource_type: str | None) -> set[str]:
 		"""The types in a rule's comma-separated `resource_type`. An empty set takes every type."""
-		return {name.strip() for name in (resource_type or "").split(",") if name.strip()}
+		return set(AlertRules.split_list(resource_type))
 
 	@staticmethod
 	def get_chart_keys(charts: str | None) -> list[str]:
 		"""The keys in a rule's comma-separated `charts`, in order."""
-		return [key.strip() for key in (charts or "").split(",") if key.strip()]
+		return AlertRules.split_list(charts)
+
+	@staticmethod
+	def split_list(value: str | None) -> list[str]:
+		"""Split a comma-separated header or field value into non-empty items."""
+		return [item.strip() for item in (value or "").split(",") if item.strip()]

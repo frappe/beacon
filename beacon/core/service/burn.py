@@ -132,7 +132,7 @@ class BurnPolicy:
 			return None
 
 		period_valid = valid * max(1, BUDGET_PERIOD / timedelta(minutes=observed))
-		return 100 * (1 - (valid - good) / (self.error_budget * period_valid))
+		return max(0.0, 100 * (1 - (valid - good) / (self.error_budget * period_valid)))
 
 	def _get_error_rate(self, burn_rate: float) -> str:
 		return f"{100 * burn_rate * self.error_budget:.2f}%"

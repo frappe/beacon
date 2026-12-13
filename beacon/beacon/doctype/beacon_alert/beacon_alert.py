@@ -9,8 +9,9 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_to_date, now_datetime
 
-from beacon.core.alert.rules import AlertRules
-from beacon.core.alert.states import OPEN_ALERT_STATUSES, Severity
+from beacon.beacon.doctype.beacon_notification.beacon_notification import BeaconNotification
+from beacon.core.alert.rules import BURN_KIND, AlertRules
+from beacon.core.alert.states import INCIDENT_SEVERITIES, OPEN_ALERT_STATUSES, Severity
 from beacon.core.jobs import queue_severity_raise
 from beacon.core.state_machine import StateMachine
 from beacon.core.transaction import document_action
@@ -63,8 +64,13 @@ class BeaconAlert(Document):
 
 	@property
 	def is_orphan(self) -> bool:
-		"""True when the alert must join an incident."""
-		return self.status == "Firing" and not self.suppressed and not self.incident
+		"""True when the alert must join an incident. Low alerts do not open or hold incidents."""
+		return (
+			self.status == "Firing"
+			and not self.suppressed
+			and not self.incident
+			and self.severity in INCIDENT_SEVERITIES
+		)
 
 	def observe_failure(self, failure: RuleFailure, rule: frappe._dict, now: datetime) -> None:
 		"""The rule still returns the alert. A Pending alert takes the severity of its row and fires after
@@ -73,7 +79,7 @@ class BeaconAlert(Document):
 		severity = failure.severity or rule.severity
 		if self.status == "Pending":
 			if (now - self.started_at).total_seconds() >= rule.pending_for:
-				self.fire(failure, severity, now)
+				self.fire(failure, severity, now, rule.get("kind"))
 			else:
 				self._save_changes(severity=severity)
 		elif Severity.is_higher(severity, self.severity):
@@ -99,7 +105,7 @@ class BeaconAlert(Document):
 		elif (now - self.clean_since).total_seconds() >= rule.resolve_after:
 			self.resolve("Recovered", now)
 
-	def fire(self, failure: RuleFailure, severity: str, now: datetime) -> None:
+	def fire(self, failure: RuleFailure, severity: str, now: datetime, rule_kind: str | None = None) -> None:
 		self.STATUS.move(self, "Firing")
 		self.update(
 			{
@@ -111,6 +117,8 @@ class BeaconAlert(Document):
 			}
 		)
 		self.save(ignore_permissions=True)
+		if severity == "Low" and not self.suppressed and rule_kind != BURN_KIND:
+			self._announce_low()
 
 	def resolve(self, resolution: str, now: datetime) -> None:
 		"""Close the alert. The open key becomes free, so the same problem can start a new alert."""
@@ -177,18 +185,26 @@ class BeaconAlert(Document):
 			where = f"{where}: {', '.join(names[:AFFECTED_SHOWN])}{more}"
 		return frappe._dict(rule_title=title, resource_title=where, detail=self.detail)
 
+	def _announce_low(self) -> None:
+		row = self.describe()
+		detail = f" — {row.detail}" if row.detail else ""
+		BeaconNotification.post_to_chat(
+			f"🔵 **Low alert** in {self.region}: {row.rule_title} on {row.resource_title}{detail}"
+		)
+
 	@staticmethod
 	def start(rule: frappe._dict, failure: RuleFailure, suppressed_by: str | None, now: datetime) -> None:
 		"""Open an alert for a new failing row. A rule with no pending time fires at once."""
 		resource = failure.resource
 		is_firing = not rule.pending_for
+		severity = failure.severity or rule.severity
 		preposition = "in" if resource.resource_type == "Region" else "on"
-		frappe.get_doc(
+		alert = frappe.get_doc(
 			{
 				"doctype": "Beacon Alert",
 				"title": f"{rule.title} {preposition} {resource.title or resource.resource_id}",
 				"status": "Firing" if is_firing else "Pending",
-				"severity": failure.severity or rule.severity,
+				"severity": severity,
 				"rule": rule.name,
 				"region": resource.region,
 				"resource": resource.name,
@@ -205,7 +221,10 @@ class BeaconAlert(Document):
 				# Unique while the alert is open, so a repeated evaluation cannot open a second alert.
 				"open_key": f"{rule.name}|{resource.region}|{resource.name}|{failure.alert_key}"[:140],
 			}
-		).insert(ignore_permissions=True, ignore_if_duplicate=True)
+		)
+		alert.insert(ignore_permissions=True, ignore_if_duplicate=True)
+		if is_firing and severity == "Low" and not suppressed_by and rule.get("kind") != BURN_KIND:
+			alert._announce_low()
 
 	@staticmethod
 	def get_open(**filters) -> list[BeaconAlert]:

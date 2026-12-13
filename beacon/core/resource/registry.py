@@ -7,6 +7,7 @@ import frappe
 
 # A new or reactivated resource is not checked for this long, so it can finish booting.
 NEW_RESOURCE_GRACE = timedelta(minutes=10)
+SCOPE_FIELDS = ("region", "resource_type", "resource_id", "include_descendants")
 
 RESOURCE_FIELDS = (
 	"name",
@@ -38,7 +39,22 @@ class ResourceMatch:
 		"""Build from a scope or silence row: region, resource_type, resource_id and include_descendants."""
 		return cls(row.region, row.resource_type, row.resource_id, bool(row.include_descendants))
 
-	def covers(self, resource: frappe._dict) -> bool:
+	@classmethod
+	def load_for_incidents(cls, incidents: list[str], region: str) -> dict[str, list[ResourceMatch]]:
+		"""Load scope matches for the given incidents in one region, keyed by incident name."""
+		if not incidents:
+			return {}
+
+		matches: dict[str, list[ResourceMatch]] = {}
+		for row in frappe.get_all(
+			"Beacon Incident Scope",
+			filters={"parenttype": "Beacon Incident", "parent": ("in", incidents), "region": region},
+			fields=["parent", *SCOPE_FIELDS],
+		):
+			matches.setdefault(row.parent, []).append(cls.from_row(row))
+		return matches
+
+	def covers(self, resource: frappe._dict, include_descendants: bool = True) -> bool:
 		"""True when the resource is this match, or is under it when descendants are included."""
 		if self.region and self.region != resource.region:
 			return False
@@ -46,7 +62,11 @@ class ResourceMatch:
 		if not self.resource_id or self.resource_id == resource.resource_id:
 			return not self.resource_type or self.resource_type == resource.resource_type
 
-		return self.include_descendants and f"/{self.resource_id}/" in f"{resource.path}/"
+		return (
+			include_descendants
+			and self.include_descendants
+			and f"/{self.resource_id}/" in f"{resource.path}/"
+		)
 
 
 class ResourceRegistry:

@@ -37,7 +37,7 @@ Read the [root specification](SPEC.md) for the module map, the jobs and the inva
 - A rule or SLI query error never resolves an alert. A failed fetch never removes a resource.
 - Beacon never publishes an incident and never reopens a public one. A person decides what customers see.
 - Write alerts only on transitions. A firing alert causes no writes.
-- After each evaluation and each scheduled region run, every Firing, unsuppressed alert belongs to an open incident. `IncidentCoordinator` owns this.
+- After each evaluation and each scheduled region run, every Firing, unsuppressed Medium, High or Critical alert belongs to an open incident. `IncidentCoordinator` owns this.
 - A field that drives a state machine is read-only in Desk. Only an action changes it, so every change runs the same checks.
 - Status page methods are guest methods. They return only published data and cache each result for 60 seconds. An action that changes published data clears the keys it changes.
 - All times are UTC.

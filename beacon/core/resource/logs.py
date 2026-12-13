@@ -47,8 +47,8 @@ class LogSearch:
 	) -> dict:
 		start_time, end_time, step = get_time_window(start, end)
 		levels = self._get_levels(levels)
-		service = self._get_service(service)
-		search = self._get_search(search)
+		service = self._strip_max(service, 100, _("The service is too long."))
+		search = self._strip_max(search, 200, _("The search text is too long."))
 		before_time = self._get_before(before)
 		if mode not in ("lines", "groups"):
 			frappe.throw(_("Choose lines or groups."))
@@ -210,18 +210,11 @@ class LogSearch:
 		return names or None
 
 	@staticmethod
-	def _get_service(service) -> str | None:
-		service = (service or "").strip()
-		if len(service) > 100:
-			frappe.throw(_("The service is too long."))
-		return service or None
-
-	@staticmethod
-	def _get_search(search) -> str | None:
-		search = (search or "").strip()
-		if len(search) > 200:
-			frappe.throw(_("The search text is too long."))
-		return search or None
+	def _strip_max(value: str | None, max_length: int, error_message: str) -> str | None:
+		text = (value or "").strip()
+		if len(text) > max_length:
+			frappe.throw(error_message)
+		return text or None
 
 	@staticmethod
 	def _get_before(before) -> datetime | None:
