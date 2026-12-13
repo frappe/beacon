@@ -266,7 +266,7 @@
   {
    "default": "0",
    "depends_on": "eval:doc.type == 'Incident'",
-   "description": "Beacon sets this on resolve for a public, Critical or long incident, or one that a customer found. Write the RCA and its action items.",
+   "description": "Set this when the incident needs an RCA. A published incident always needs one.",
    "fieldname": "postmortem_required",
    "fieldtype": "Check",
    "label": "Postmortem Required",
