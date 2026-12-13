@@ -62,7 +62,7 @@ The status of a service in a region comes from the SLI of the last minute.
 2. Else, when the region is not OK or the service has no valid measurement, the status is Unknown.
 3. Else the SLI sets it: 99.5% or more is Operational, 95% or more is Degraded, the Major Outage Below value of the service (80% by default) or more is Partial Outage, and less is Major Outage.
 
-A worse status must stay for 3 minutes before Beacon shows it. A better status must stay for 2 minutes.
+A worse status must stay for 3 minutes before Beacon shows it. A better status must stay for 2 minutes. Minutes that all move the same way count together, and Beacon shows the one nearest to the current status. So Operational and Degraded minutes in turn end a Major Outage at Degraded.
 
 The status page shows the worse of the measured status and the impact of open published incidents. The measurement and the status page load that impact through one loader, and only Public incidents count. Unknown shows as grey "Status unavailable", never as the last green state.
 
