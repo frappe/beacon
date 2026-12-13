@@ -23,6 +23,7 @@ MINUTES_PER_DAY = 1440
 PUBLISHED_VISIBILITIES = ("Public", "Unlisted")
 # A declared service shows these minutes for each day. A Partial Outage minute is also an outage minute.
 DAY_MINUTE_FIELDS = ("degraded_minutes", "outage_minutes", "partial_outage_minutes", "maintenance_minutes")
+NO_IMPACT = dict.fromkeys(DAY_MINUTE_FIELDS, 0)
 OUTAGE_STATUSES = ("Partial Outage", "Major Outage")
 IMPACT_MINUTE_FIELDS = {
 	"Degraded": ("degraded_minutes",),
@@ -75,12 +76,11 @@ class StatusPage:
 		settings = frappe.get_cached_doc("Beacon Settings")
 		incidents = self._get_open_published_incidents()
 		visible_services = self._get_services()
-		declared_services = [service for service in visible_services if service.measurement == "Declared"]
 		history = self._get_history_impacts()
 		context = frappe._dict(
 			impacts=PublishedImpact(),
 			days=self._get_days(),
-			declared_days=self._get_declared_days(declared_services, history) if declared_services else {},
+			impact_days=self._get_impact_days(visible_services, history),
 			day_incidents=self._get_day_incidents(history),
 			states=self._get_states(),
 		)
@@ -223,6 +223,7 @@ class StatusPage:
 				"scope",
 				"query_region",
 				"measurement",
+				"major_outage_below",
 				"status_page_group",
 				"creation",
 			],
@@ -285,6 +286,7 @@ class StatusPage:
 
 	def _get_service(self, service: frappe._dict, region: str, context: frappe._dict) -> dict:
 		impact = context.impacts.get(service.name, region)
+		impact_days = context.impact_days.get((service.name, region), {})
 		row = {
 			"service": service.name,
 			"title": service.title,
@@ -294,7 +296,6 @@ class StatusPage:
 			"history_days": HISTORY_DAYS,
 		}
 		if service.measurement == "Declared":
-			history = context.declared_days.get((service.name, region), {})
 			return {
 				**row,
 				"status": impact,
@@ -302,12 +303,13 @@ class StatusPage:
 				"days": [
 					{
 						"date": date,
+						"status": _get_impact_status(minutes),
 						**minutes,
 						"incidents": self._get_incidents_on(
 							context.day_incidents, service.name, region, date
 						),
 					}
-					for date, minutes in sorted(history.items())
+					for date, minutes in sorted(impact_days.items())
 				],
 			}
 
@@ -331,6 +333,7 @@ class StatusPage:
 				{
 					"date": str(day.date),
 					"uptime": round(100 * day.good / day.valid, 3) if day.valid else None,
+					"status": self._get_day_status(service, day, impact_days.get(str(day.date), NO_IMPACT)),
 					**{field: day[field] for field in DAY_MINUTE_FIELDS},
 					"incidents": self._get_incidents_on(
 						context.day_incidents, service.name, region, str(day.date)
@@ -369,7 +372,17 @@ class StatusPage:
 			if incidents[row.parent].begin < incidents[row.parent].end
 		]
 
-	def _get_declared_days(
+	@staticmethod
+	def _get_day_status(service: frappe._dict, day: frappe._dict, impact_minutes: dict[str, int]) -> str:
+		"""The day's uptime gets the same status as a live minute. A published impact on the day can only make it worse."""
+		measured = (
+			ServiceStatus.from_ratio(100 * day.good / day.valid, service.major_outage_below)
+			if day.valid
+			else "Unknown"
+		)
+		return ServiceStatus.with_impact(measured, _get_impact_status(impact_minutes))
+
+	def _get_impact_days(
 		self, services: list[frappe._dict], history: list[tuple[frappe._dict, frappe._dict]]
 	) -> dict[tuple[str, str], dict[str, dict[str, int]]]:
 		"""For each (service, region), the minutes of each published impact on each UTC day of the history.
@@ -429,6 +442,19 @@ class StatusPage:
 		"""The worst status of the items. Unknown counts only when nothing else is known."""
 		statuses = [item["status"] for item in items if item["status"] != "Unknown"]
 		return max(statuses, key=STATUS_ORDER.index) if statuses else "Unknown"
+
+
+def _get_impact_status(minutes: dict[str, int]) -> str:
+	"""The worst published impact in the minutes of one day."""
+	if minutes["outage_minutes"] > minutes["partial_outage_minutes"]:
+		return "Major Outage"
+	if minutes["partial_outage_minutes"]:
+		return "Partial Outage"
+	if minutes["degraded_minutes"]:
+		return "Degraded"
+	if minutes["maintenance_minutes"]:
+		return "Maintenance"
+	return "Operational"
 
 
 def _sum_impact_days(intervals: list[tuple[datetime, datetime, str]]) -> dict[str, dict[str, int]]:

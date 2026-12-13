@@ -69,9 +69,6 @@ const SEVERITY: Status[] = [
   'Major Outage',
 ]
 
-const PARTIAL_OUTAGE_WEIGHT = 0.3
-const RED_DOWNTIME_MINUTES = 15
-
 export const stateOf = (service: Service): Status => (service.stale ? 'Unknown' : service.status)
 
 export const isCalm = (status: Status) => status === 'Operational' || status === 'Unknown'
@@ -81,18 +78,6 @@ export const worstOf = (statuses: Status[]) =>
     (a, b) => (SEVERITY.indexOf(b) > SEVERITY.indexOf(a) ? b : a),
     'Operational',
   )
-
-export const dayStatus = (day: Day): Status => {
-  const major = day.outage_minutes - day.partial_outage_minutes
-  const downtime = major + PARTIAL_OUTAGE_WEIGHT * day.partial_outage_minutes
-
-  if (downtime >= RED_DOWNTIME_MINUTES) return 'Major Outage'
-  if (downtime > 0) return 'Partial Outage'
-  if (day.degraded_minutes) return 'Degraded'
-  if (day.maintenance_minutes) return 'Maintenance'
-
-  return 'Operational'
-}
 
 export const impactText = (day: Day) => {
   const major = day.outage_minutes - day.partial_outage_minutes
@@ -158,22 +143,22 @@ export const combineDays = (services: Service[]): CombinedDay[] => {
     })
 
     const impacts = entries
-      .filter((entry) => dayStatus(entry.day) !== 'Operational')
+      .filter((entry) => !isCalm(entry.day.status))
       .map((entry) => ({
         title: entry.service.title,
-        status: dayStatus(entry.day),
+        status: entry.day.status,
         minutes: minutesOf(entry.day),
       }))
 
     const rows = entries.map((entry) => ({
       title: entry.service.title,
-      status: dayStatus(entry.day),
+      status: entry.day.status,
       minutes: minutesOf(entry.day),
       day: entry.day,
     }))
 
     const worst = entries.reduce((a, b) =>
-      SEVERITY.indexOf(dayStatus(b.day)) > SEVERITY.indexOf(dayStatus(a.day)) ? b : a,
+      SEVERITY.indexOf(b.day.status) > SEVERITY.indexOf(a.day.status) ? b : a,
     )
 
     return { ...worst.day, date, impacts, services: rows }
@@ -182,22 +167,19 @@ export const combineDays = (services: Service[]): CombinedDay[] => {
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-export const lastIssue = <T extends Day>(days: T[]) => {
-  const day = days.filter((item) => item.date < today() && dayStatus(item) !== 'Operational').at(-1)
-
-  return day && { ...day, status: dayStatus(day) }
-}
+export const lastIssue = <T extends Day>(days: T[]) =>
+  days.filter((item) => item.date < today() && !isCalm(item.status)).at(-1)
 
 export const regionNote = (services: Service[]) => {
-  const fine = services.filter((service) => stateOf(service) === 'Operational').length
+  const affected = services.filter((service) => !isCalm(stateOf(service)))
   const total = services.length
 
   if (services.every((service) => service.stale)) return 'No data'
-  if (fine === total) return `All ${total} services operational`
-  if (services.every((service) => ['Operational', 'Maintenance'].includes(stateOf(service))))
-    return `${total - fine} of ${total} in maintenance`
+  if (!affected.length) return `All ${total} services operational`
+  if (affected.every((service) => stateOf(service) === 'Maintenance'))
+    return `${affected.length} of ${total} in maintenance`
 
-  return `${total - fine} of ${total} affected`
+  return `${affected.length} of ${total} affected`
 }
 
 export const uptimeOver = (service: Service, length: number) => {

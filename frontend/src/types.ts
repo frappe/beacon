@@ -8,6 +8,7 @@ export type Status =
 
 export interface Day {
   date: string
+  status: Status
   uptime?: number | null
   degraded_minutes: number
   outage_minutes: number

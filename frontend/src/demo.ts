@@ -258,6 +258,7 @@ const makeDays = (
 
     return {
       date: dateAt(ago),
+      status: status ?? 'Operational',
       ...(item.declared ? {} : { uptime }),
       ...impact,
       incidents:

@@ -16,7 +16,7 @@ import {
   TONES,
   uptimeOver,
 } from '@/status.ts'
-import type { Region, Service } from '@/types.ts'
+import type { Region } from '@/types.ts'
 
 const props = defineProps<{ region: Region; now: number }>()
 
@@ -29,12 +29,6 @@ const latest = computed(() => {
 
   return day && { date: day.date, names: day.impacts.map((impact) => impact.title).join(', ') }
 })
-
-const pastFill = (service: Service) => {
-  const day = lastIssue(service.days)
-
-  return day ? TONES[day.status].fill : ''
-}
 </script>
 
 <template>
@@ -84,12 +78,6 @@ const pastFill = (service: Service) => {
                 >
                   {{ service.title }}
                 </span>
-
-                <span
-                  v-if="isCalm(stateOf(service)) && pastFill(service)"
-                  class="ml-1 size-1.5 rounded-full"
-                  :class="pastFill(service)"
-                />
               </li>
             </ul>
 
@@ -124,12 +112,6 @@ const pastFill = (service: Service) => {
             :class="isCalm(stateOf(service)) ? 'text-ink-gray-8' : `text-base-medium ${TONES[stateOf(service)].ink}`"
           >
             {{ service.title }}
-
-            <span
-              v-if="isCalm(stateOf(service)) && pastFill(service)"
-              class="ml-1 size-1.5 rounded-full"
-              :class="pastFill(service)"
-            />
           </span>
 
           <span

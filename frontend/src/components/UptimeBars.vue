@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 
 import StatusIcon from '@/components/StatusIcon.vue'
 import type { CombinedDay } from '@/status.ts'
-import { DAY_LABEL, dayStats, dayStatus, daySummary, isCalm, longDate, TONES } from '@/status.ts'
+import { DAY_LABEL, dayStats, daySummary, isCalm, longDate, TONES } from '@/status.ts'
 import type { Day, Status } from '@/types.ts'
 
 interface Props {
@@ -24,6 +24,7 @@ interface Slot {
 const props = withDefaults(defineProps<Props>(), { title: '', declaredSince: '', length: 90 })
 
 const NO_IMPACT = {
+  status: 'Operational' as const,
   degraded_minutes: 0,
   outage_minutes: 0,
   partial_outage_minutes: 0,
@@ -46,9 +47,9 @@ const slots = computed<Slot[]>(() => {
     const declared = Boolean(props.declaredSince) && key >= props.declaredSince
     const sample = byDate[key] ?? (declared ? { date: key, ...NO_IMPACT } : undefined)
 
-    if (!sample || (sample.uptime === null && !declared)) return { date: key, status: 'Unknown' }
+    if (!sample || sample.status === 'Unknown') return { date: key, status: 'Unknown' }
 
-    return { date: key, status: dayStatus(sample), sample }
+    return { date: key, status: sample.status, sample }
   })
 })
 
