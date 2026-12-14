@@ -26,14 +26,20 @@ class ServiceStatus:
 	def apply(self, computed: str) -> None:
 		"""A worse status must hold 3 minutes and a better one 2. Maintenance applies at once.
 		Minutes that move the same way keep one candidate: the move nearest to the current status, which held the
-		whole time. So Operational and Degraded minutes in turn still end a Major Outage."""
+		whole time. So Operational and Degraded minutes in turn still end a Major Outage. Unknown is no evidence of
+		a known status, so it never shares a candidate with one."""
 		if computed in (self.state.status, "Maintenance"):
 			self._set(computed)
 			return
 
 		is_better = self.get_rank(computed) < self.get_rank(self.state.status)
 		candidate = self.state.candidate_status
-		if candidate and (self.get_rank(candidate) < self.get_rank(self.state.status)) == is_better:
+		is_known = "Unknown" not in (self.state.status, candidate, computed)
+		if candidate == computed or (
+			candidate
+			and is_known
+			and (self.get_rank(candidate) < self.get_rank(self.state.status)) == is_better
+		):
 			nearest = max if is_better else min
 			self.state.candidate_status = nearest(candidate, computed, key=self.get_rank)
 		else:
