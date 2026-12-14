@@ -25,8 +25,8 @@ export interface ChartData {
 
 export interface ChartAlert {
   title: string
-  fired_at?: string | null
-  started_at: string
+  fired_at: string
+  charts: string[]
 }
 
 export interface ChartListing {

@@ -120,23 +120,29 @@ class ResourceCharts:
 		]
 
 	def get_alerts(self, start: datetime, end: datetime) -> list[dict]:
-		return frappe.get_all(
+		"""The alerts that fired on the resource in the window, each with the charts that its rule names. A chart
+		marks only the alerts that it explains."""
+		alerts = frappe.get_all(
 			"Beacon Alert",
-			filters={"resource": self.resource.name, "started_at": ("<", end)},
-			or_filters=[["resolved_at", "is", "not set"], ["resolved_at", ">", start]],
-			fields=[
-				"name",
-				"title",
-				"severity",
-				"status",
-				"started_at",
-				"fired_at",
-				"resolved_at",
-				"incident",
-			],
-			order_by="started_at desc",
+			filters={"resource": self.resource.name, "fired_at": ("between", [start, end])},
+			fields=["name", "title", "rule", "fired_at"],
+			order_by="fired_at desc",
 			limit=50,
 		)
+		if not alerts:
+			return []
+
+		charts = dict(
+			frappe.get_all(
+				"Beacon Alert Rule",
+				filters={"name": ("in", {alert.rule for alert in alerts})},
+				fields=["name", "charts"],
+				as_list=True,
+			)
+		)
+		for alert in alerts:
+			alert.charts = AlertRules.get_chart_keys(charts.get(alert.rule))
+		return alerts
 
 	def get_chart(self, chart: str, start: str, end: str) -> dict:
 		start_time, end_time, step = get_time_window(start, end)

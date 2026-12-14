@@ -27,6 +27,8 @@ interface ChartParams {
   end: string
 }
 
+const LABEL_GAP = 0.08
+
 const props = withDefaults(defineProps<Props>(), {
   alerts: () => [],
   summary: false,
@@ -50,15 +52,23 @@ const rows = computed(() =>
   ),
 )
 
-const referenceLines = computed(() =>
-  props.alerts.map((alert) => ({
-    axis: 'x' as const,
-    value: utcClock(alert.fired_at || alert.started_at),
-    label: alert.title,
-    color: 'var(--ink-red-5)',
-    dashed: !alert.fired_at,
-  })),
-)
+// A line marks an alert whose rule names this chart. A line close to the last labelled one has no label, so the
+// labels do not overlap.
+const referenceLines = computed(() => {
+  const span = Date.parse(utcClock(props.end)) - Date.parse(utcClock(props.start))
+  let labelledAt = -Infinity
+
+  return props.alerts
+    .filter((alert) => alert.charts.includes(props.chart.name))
+    .map((alert) => ({ alert, at: Date.parse(utcClock(alert.fired_at)) }))
+    .sort((first, second) => first.at - second.at)
+    .map(({ alert, at }) => {
+      const label = at - labelledAt >= span * LABEL_GAP ? alert.title : undefined
+      if (label) labelledAt = at
+
+      return { axis: 'x' as const, value: utcClock(alert.fired_at), label, color: 'var(--ink-red-5)' }
+    })
+})
 </script>
 
 <template>
