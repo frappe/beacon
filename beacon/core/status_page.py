@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from email.utils import format_datetime
 from itertools import pairwise
 from typing import Any
@@ -18,6 +18,7 @@ from beacon.core.service.impact import CLOSED_STATUSES, PublishedImpact
 from beacon.core.service.status import STATUS_ORDER, ServiceStatus
 
 CACHE_SECONDS = 60
+SECONDS_PER_DAY = 86400
 HISTORY_DAYS = 90
 MINUTES_PER_DAY = 1440
 PUBLISHED_VISIBILITIES = ("Public", "Unlisted")
@@ -52,12 +53,17 @@ class StatusCache:
 	HISTORY = "beacon:status-page:history"
 
 	@staticmethod
-	def get_or_build(key: str, build: Callable[[], Any]) -> Any:
+	def get_or_build(key: str, build: Callable[[], Any], expires_in_sec: int = CACHE_SECONDS) -> Any:
 		value = frappe.cache.get_value(key)
 		if value is None:
 			value = build()
-			frappe.cache.set_value(key, value, expires_in_sec=CACHE_SECONDS)
+			frappe.cache.set_value(key, value, expires_in_sec=expires_in_sec)
 		return value
+
+	@staticmethod
+	def past_days_key(today: date) -> str:
+		"""The day totals before today. A script that changes old Beacon Service Minute rows must clear it."""
+		return f"beacon:status-page:past-days:{today}"
 
 	@staticmethod
 	def incident_key(public_id: str) -> str:
@@ -245,7 +251,21 @@ class StatusPage:
 		}
 
 	def _get_days(self) -> dict[tuple[str, str], list[frappe._dict]]:
-		"""The minute totals of each service in each region for each UTC day of the history."""
+		"""The minute totals of each service in each region for each UTC day of the history. A past day does not
+		change, so the past days are summed once a day. Each build sums only today."""
+		today = getdate()
+		past = StatusCache.get_or_build(
+			StatusCache.past_days_key(today),
+			lambda: self._sum_days(add_days(today, -HISTORY_DAYS + 1), today),
+			expires_in_sec=SECONDS_PER_DAY,
+		)
+		days: dict[tuple[str, str], list[frappe._dict]] = {}
+		for day in past + self._sum_days(today, add_days(today, 1)):
+			days.setdefault((day.service, day.region), []).append(day)
+		return days
+
+	def _sum_days(self, start: date, end: date) -> list[frappe._dict]:
+		"""The minute totals of each service in each region for each UTC day from start up to end."""
 		minute = frappe.qb.DocType("Beacon Service Minute")
 		utc_day = Date(minute.minute)
 		rows = (
@@ -262,14 +282,11 @@ class StatusPage:
 				Sum(Case().when(minute.status == "Partial Outage", 1).else_(0)).as_("partial_outage_minutes"),
 				Sum(Case().when(minute.status == "Maintenance", 1).else_(0)).as_("maintenance_minutes"),
 			)
-			.where(
-				(minute.minute >= get_datetime(add_days(getdate(), -HISTORY_DAYS + 1)))
-				& (minute.minute < get_datetime(add_days(getdate(), 1)))
-			)
+			.where((minute.minute >= get_datetime(start)) & (minute.minute < get_datetime(end)))
 			.groupby(minute.service, minute.region, utc_day)
 			.orderby(utc_day)
 		).run(as_dict=True)
-		days: dict[tuple[str, str], list[frappe._dict]] = {}
+		days = []
 		for row in rows:
 			day = frappe._dict(row)
 			for field in (
@@ -282,7 +299,7 @@ class StatusPage:
 				"maintenance_minutes",
 			):
 				day[field] = int(day[field] or 0)
-			days.setdefault((day.service, day.region), []).append(day)
+			days.append(day)
 		return days
 
 	def _get_service(self, service: frappe._dict, region: str, context: frappe._dict) -> dict:
