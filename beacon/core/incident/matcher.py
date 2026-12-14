@@ -38,6 +38,9 @@ class OpenIncident:
 		# Every region-level rule reports on the region resource, so a scope on it would join unrelated rules.
 		if not resource or resource.resource_type == "Region":
 			return False
+		# An old incident without a steering alert has ended in fact, so it takes no new problems.
+		if not self.is_young(now) and not (self.has_firing_cause or self.has_firing_burn):
+			return False
 		return any(
 			match.covers(
 				resource,

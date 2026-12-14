@@ -26,7 +26,7 @@ Each minute, the region run measures each service:
 5. Store good, valid, the count of bad reporters and the status in a Service Minute (kept 90 days). The stored status is the worse of the measured status and the impact of the open Public incidents on the service, so a declared outage also shows in the history. A declared outage does not change good and valid, so the uptime and the error budget stay measured. Beacon groups the minutes by UTC day for the history, the coverage and the per-status minute counts.
 6. Compute the burn alerts.
 
-When the query fails or returns no valid events, Beacon adds no Service Minute. It sets the measured status to Unknown, unless a matching Public maintenance sets it to Maintenance.
+When the query fails or returns no valid events, Beacon adds no Service Minute. It sets the measured status to Unknown, unless a matching Public maintenance sets it to Maintenance. A failed query also skips the burn alerts, so it never resolves one.
 
 ## Burn-rate alerts
 

@@ -107,7 +107,9 @@ class ServiceMeasurement:
 			self.state.last_ratio = sample.ratio
 		# Incident matching reads them to pair a burn alert with the incident of its cause.
 		self.state.bad_reporters = "\n".join(sample.bad_resources) if sample else ""
-		self._reconcile_burn_alerts()
+		# A failed query must not make a burn alert look clean, so it never resolves one.
+		if sample:
+			self._reconcile_burn_alerts()
 		self.state.save(ignore_permissions=True)
 
 	def _is_counted(self) -> bool:
