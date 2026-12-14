@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 import frappe
 from frappe.utils import now_datetime
 
-from beacon.beacon.doctype.beacon_notification.beacon_notification import BeaconNotification
 from beacon.core.exceptions import SourceFetchError
 from beacon.core.resource.registry import ResourceRegistry
 from beacon.core.resource.tree import ResourceTree
@@ -17,9 +16,6 @@ if TYPE_CHECKING:
 	from beacon.beacon.doctype.beacon_resource_source.beacon_resource_source import BeaconResourceSource
 
 RESOURCE_STATUSES = ("Pending", "Active", "Suspended", "Terminated")
-
-# A list that would uncheck more than this share of a source's checked resources is held for an admin.
-HELD_REMOVAL_RATIO = 0.1
 
 # A resource missing from this many good fetches in a row is Terminated.
 MISSING_FETCHES_TO_TERMINATE = 2
@@ -70,7 +66,6 @@ class SyncResult:
 	added: int = 0
 	changed: int = 0
 	removed: int = 0
-	held: int = 0
 	conflicts: int = 0
 
 
@@ -82,8 +77,8 @@ class ResourceSync:
 		self.region = source.region
 		self.now = now_datetime()
 
-	def apply(self, payload: dict, allow_removals: bool = False) -> SyncResult:
-		"""Write added and changed rows, terminate missing rows, and hold large removals."""
+	def apply(self, payload: dict) -> SyncResult:
+		"""Write added and changed rows, and terminate missing rows."""
 		rows = self._parse(payload)
 		existing = {
 			row.name: row
@@ -117,7 +112,8 @@ class ResourceSync:
 		for name, current in missing.items():
 			changes[name] = {"missing_fetches": current.missing_fetches + 1}
 
-		self._apply_removals(changes, existing, rows, allow_removals, result)
+		for name in self._get_removals(changes, existing):
+			changes[name].update(status="Terminated", terminated_at=self.now, row_hash="", missing_fetches=0)
 
 		self._insert(inserts, existing)
 		self._set_parents(changes, rows, existing)
@@ -131,26 +127,10 @@ class ResourceSync:
 		ResourceTree(self.region).rebuild()
 		return result
 
-	def _apply_removals(
-		self, changes: dict, existing: dict, rows: list[SourceRow], allow_removals: bool, result: SyncResult
-	) -> None:
-		"""Hold a large removal for review, else terminate the missing rows."""
-		removals = self._get_removals(changes, existing)
-		if removals and not allow_removals and self._is_removal_large(removals, rows):
-			for name in removals:
-				changes[name] = {"removal_held": 1}
-			self._hold(removals, result)
-		else:
-			self._release_holds()
-			for name in removals:
-				changes[name].update(
-					status="Terminated", terminated_at=self.now, row_hash="", missing_fetches=0
-				)
-
 	def _parse(self, payload: dict) -> list[SourceRow]:
 		resources = payload.get("resources") if isinstance(payload, dict) else None
-		if not isinstance(resources, list):
-			raise SourceFetchError("The response has no resources list.")
+		if not isinstance(resources, list) or not resources:
+			raise SourceFetchError("The response has no resources.")
 
 		rows = [SourceRow.parse(item) for item in resources]
 		if len({row.resource_id for row in rows}) != len(rows):
@@ -184,47 +164,6 @@ class ResourceSync:
 				or fields.get("missing_fetches", 0) >= MISSING_FETCHES_TO_TERMINATE
 			)
 		}
-
-	def _is_removal_large(self, removals: set[str], rows: list[SourceRow]) -> bool:
-		if not rows:
-			return True
-
-		checked = dict(
-			frappe.get_all(
-				"Beacon Resource",
-				filters={"source": self.source.name, "is_checked": 1},
-				fields=["name", "path"],
-				as_list=True,
-			)
-		)
-		removed_paths = [checked[name] for name in removals if name in checked]
-		unchecked = [
-			path
-			for path in checked.values()
-			if any(f"{path}/".startswith(f"{removed}/") for removed in removed_paths)
-		]
-		return len(unchecked) > HELD_REMOVAL_RATIO * max(len(checked), 1)
-
-	def _hold(self, removals: set[str], result: SyncResult) -> None:
-		"""Keep held resources as they are, so the next fetch sees the same removal again."""
-		if not self.source.held_removals:
-			self.source.held_since = self.now
-			count = f"{len(removals)} resource" if len(removals) == 1 else f"{len(removals)} resources"
-			BeaconNotification.post_to_chat(
-				f"⚠️ **Resource removals need review.** {self.source.title or self.source.name}"
-				f" wants to remove {count}. Beacon keeps watching them."
-				" Check the list in the Resource Source, then apply it."
-			)
-		self.source.held_removals = len(removals)
-		result.held = len(removals)
-
-	def _release_holds(self) -> None:
-		held = frappe.get_all(
-			"Beacon Resource", filters={"source": self.source.name, "removal_held": 1}, pluck="name"
-		)
-		frappe.db.bulk_update("Beacon Resource", {name: {"removal_held": 0} for name in held})
-		self.source.held_removals = 0
-		self.source.held_since = None
 
 	def _insert(self, inserts: list[tuple[str, SourceRow]], existing: dict) -> None:
 		rows = [

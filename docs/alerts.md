@@ -139,8 +139,6 @@ An alert is suppressed when:
 
 A silence ends at a set time, at most 30 days later, or when a person ends it. It needs a reason. The Suppressed By field of the alert shows what mutes it.
 
-A held removal does not suppress alerts. Beacon posts to chat one time when it holds a removal, and the alerts of the held resources stay visible.
-
 ## Region health
 
 Each minute, the region run probes ClickHouse. After 2 failed probes, the region is Unreachable. Beacon raises one Critical alert, "Beacon cannot read metrics", skips the rules of the region, and shows its services as Unknown.

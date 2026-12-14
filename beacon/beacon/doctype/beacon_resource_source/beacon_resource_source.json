@@ -18,10 +18,6 @@
   "sync_column",
   "orphan_count",
   "conflict_count",
-  "held_removals",
-  "removal_section",
-  "held_since",
-  "removals_html",
   "connection_section",
   "base_url",
   "connection_column",
@@ -120,29 +116,6 @@
    "label": "Conflicts",
    "read_only": 1,
    "show_description_on_click": 1
-  },
-  {
-   "fieldname": "held_removals",
-   "fieldtype": "Int",
-   "label": "Held Removals",
-   "read_only": 1
-  },
-  {
-   "depends_on": "held_removals",
-   "fieldname": "removal_section",
-   "fieldtype": "Section Break",
-   "label": "Held removals"
-  },
-  {
-   "fieldname": "held_since",
-   "fieldtype": "Datetime",
-   "label": "Held Since",
-   "read_only": 1
-  },
-  {
-   "fieldname": "removals_html",
-   "fieldtype": "HTML",
-   "label": "Held removals"
   },
   {
    "fieldname": "connection_section",

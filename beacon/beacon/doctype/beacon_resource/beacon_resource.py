@@ -30,7 +30,6 @@ class BeaconResource(Document):
 		parent_resource: DF.Link | None
 		path: DF.Data | None
 		region: DF.Link | None
-		removal_held: DF.Check
 		resource_id: DF.Data | None
 		resource_type: DF.Data | None
 		row_hash: DF.Data | None

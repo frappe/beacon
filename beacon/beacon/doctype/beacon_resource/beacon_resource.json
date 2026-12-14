@@ -27,7 +27,6 @@
   "details_column",
   "is_checked",
   "monitoring_disabled",
-  "removal_held",
   "row_hash",
   "missing_fetches"
  ],
@@ -180,13 +179,6 @@
    "fieldname": "monitoring_disabled",
    "fieldtype": "Check",
    "label": "Monitoring Disabled",
-   "read_only": 1
-  },
-  {
-   "default": "0",
-   "fieldname": "removal_held",
-   "fieldtype": "Check",
-   "label": "Removal Held",
    "read_only": 1
   },
   {
