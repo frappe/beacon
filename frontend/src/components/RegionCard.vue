@@ -12,9 +12,8 @@ import {
   lastIssue,
   regionNote,
   shortDate,
-  stateOf,
   TONES,
-  uptimeOver,
+  uptimeText,
 } from '@/status.ts'
 import type { Region } from '@/types.ts'
 
@@ -71,10 +70,10 @@ const latest = computed(() => {
                 class="flex items-center gap-1.5"
                 :title="service.description"
               >
-                <StatusIcon :status="stateOf(service)" class="size-3.5" />
+                <StatusIcon :status="service.status" class="size-3.5" />
 
                 <span
-                  :class="!isCalm(stateOf(service)) && `text-sm-medium ${TONES[stateOf(service)].ink}`"
+                  :class="!isCalm(service.status) && `text-sm-medium ${TONES[service.status].ink}`"
                 >
                   {{ service.title }}
                 </span>
@@ -105,20 +104,20 @@ const latest = computed(() => {
           class="grid grid-cols-[1rem_1fr_auto] items-center gap-x-2 gap-y-2.5"
           :title="service.description"
         >
-          <StatusIcon :status="stateOf(service)" />
+          <StatusIcon :status="service.status" />
 
           <span
             class="flex items-center gap-1.5"
-            :class="isCalm(stateOf(service)) ? 'text-ink-gray-8' : `text-base-medium ${TONES[stateOf(service)].ink}`"
+            :class="isCalm(service.status) ? 'text-ink-gray-8' : `text-base-medium ${TONES[service.status].ink}`"
           >
             {{ service.title }}
           </span>
 
           <span
             class="text-sm"
-            :class="isCalm(stateOf(service)) ? 'text-ink-gray-5' : `text-sm-medium ${TONES[stateOf(service)].ink}`"
+            :class="isCalm(service.status) ? 'text-ink-gray-5' : `text-sm-medium ${TONES[service.status].ink}`"
           >
-            {{ isCalm(stateOf(service)) ? uptimeOver(service, 90) : TONES[stateOf(service)].label }}
+            {{ service.status === 'Operational' ? uptimeText(service) : TONES[service.status].label }}
           </span>
 
           <UptimeBars

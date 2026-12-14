@@ -11,7 +11,7 @@ const props = defineProps<{ data: StatusData }>()
 const live = computed(
   () =>
     props.data.incidents[0] ??
-    props.data.maintenances.find((item) => item.status === 'In progress'),
+    props.data.maintenances.find((item) => item.status === 'In Progress'),
 )
 
 const message = ref('')
