@@ -109,7 +109,7 @@ A silence mutes paging for a known problem. A person silences one alert, or a ru
 
 A silenced alert keeps its state and stays visible. It does not join an incident and does not page. When the silence ends, the alerts that still fire join incidents.
 
-The Resolve action of an incident can silence the alerts that still fire, for some hours. When alerts still fire, the Resolve form shows their count and requires the hours. The incident then closes, and those alerts stay open and silenced. An SLO burn alert clears only when the error rate drops, so a burn that continues needs a silence to resolve.
+The Resolve action of an incident can silence the alerts that still fire at Medium or higher, for some hours. A Low alert does not stop Resolve. When such alerts still fire, the Resolve form shows their count and requires the hours. The incident then closes, and those alerts stay open and silenced. An SLO burn alert clears only when the error rate drops, so a burn that continues needs a silence to resolve.
 
 | Use | When | Alerts | SLO |
 | --- | --- | --- | --- |

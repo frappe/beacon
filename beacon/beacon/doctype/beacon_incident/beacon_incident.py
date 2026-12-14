@@ -24,6 +24,8 @@ from beacon.core.transaction import RecordTransaction, document_action
 
 REOPEN_DAYS = 7
 OPEN_STATUSES = ("Triggered", "Investigating", "Identified", "Monitoring")
+# Unsuppressed alerts that fire at Medium or higher. A Low alert does not hold an incident open.
+BLOCKING_ALERTS = {"status": "Firing", "suppressed": 0, "severity": ("in", INCIDENT_SEVERITIES)}
 
 
 class BeaconIncident(Document):
@@ -164,13 +166,11 @@ class BeaconIncident(Document):
 
 	@document_action
 	def resolve(self, message: str, is_public: bool = False, silence_hours: int = 0) -> None:
-		"""Close the incident. Unsuppressed firing alerts block it unless they are silenced for silence_hours."""
+		"""Close the incident. Blocking alerts stop it unless they are silenced for silence_hours."""
 		self.check_permission("write")
 		self.STATUS.require(self, *OPEN_STATUSES)
 		firing = frappe.get_all(
-			"Beacon Alert",
-			filters={"incident": self.name, "status": "Firing", "suppressed": 0},
-			pluck="name",
+			"Beacon Alert", filters={"incident": self.name, **BLOCKING_ALERTS}, pluck="name"
 		)
 		if firing and not silence_hours:
 			frappe.throw(
@@ -319,10 +319,10 @@ class BeaconIncident(Document):
 
 	@property
 	def firing_alerts(self) -> int:
-		"""Unsuppressed firing alerts. They block Resolve unless the person silences them."""
+		"""Blocking alerts. They stop Resolve unless the person silences them."""
 		if self.is_new():
 			return 0
-		return frappe.db.count("Beacon Alert", {"incident": self.name, "status": "Firing", "suppressed": 0})
+		return frappe.db.count("Beacon Alert", {"incident": self.name, **BLOCKING_ALERTS})
 
 	@frappe.whitelist(methods=["GET"])
 	@frappe.read_only()
