@@ -553,9 +553,12 @@ class BeaconIncident(Document):
 			},
 			pluck="name",
 		)
+		if not names:
+			return
+
 		alerts = frappe.get_all(
 			"Beacon Alert",
-			filters={"incident": ("in", names or [""])},
+			filters={"incident": ("in", names)},
 			fields=["incident", "status", "severity"],
 			distinct=True,
 		)

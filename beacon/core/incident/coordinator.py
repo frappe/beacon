@@ -214,13 +214,16 @@ class IncidentCoordinator:
 				order_by="creation desc",
 			)
 		}
+		if not incidents:
+			return []
+
 		names = list(incidents)
 		for parent, matches in ResourceMatch.load_for_incidents(names, self.region).items():
 			incidents[parent].matches = matches
 
 		for alert in frappe.get_all(
 			"Beacon Alert",
-			filters={"incident": ("in", names or [""]), "region": self.region},
+			filters={"incident": ("in", names), "region": self.region},
 			fields=["incident", "rule", "resource", "status", "severity", "suppressed", "creation"],
 		):
 			incident = incidents[alert.incident]
