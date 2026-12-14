@@ -5,6 +5,8 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<link rel="icon" type="image/svg+xml" href="/assets/beacon/images/logo.svg" />
 		<title>Status</title>
+		<!-- Every view needs the status, so it loads with the scripts and not after them. -->
+		<link rel="preload" href="/api/method/beacon.api.status.get_status?" as="fetch" crossorigin="anonymous" />
 		<!-- Frappe replaces the comment below with the CSRF token of a signed-in session. -->
 		<script>window.frappe = {};</script>
 		<!-- csrf_token -->

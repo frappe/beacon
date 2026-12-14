@@ -5,6 +5,9 @@ type Params = Record<string, string>
 
 const query = (params: Params) => new URLSearchParams(params)
 
+// Views that load the same method at the same time share one request.
+const pending = new Map<string, Promise<unknown>>()
+
 export const call = async <T>(method: string, params: Params = {}): Promise<T> => {
   if (import.meta.env.DEV) {
     const { demoCall, demoState } = await import('@/demo.ts')
@@ -13,9 +16,15 @@ export const call = async <T>(method: string, params: Params = {}): Promise<T> =
     if (demo) return demoCall(method, demo, params) as T
   }
 
-  const response = await fetch(`/api/method/beacon.api.status.${method}?${query(params)}`, {
-    headers: { Accept: 'application/json' },
-  })
+  const url = `/api/method/beacon.api.status.${method}?${query(params)}`
+
+  if (!pending.has(url)) pending.set(url, fetchMessage(url).finally(() => pending.delete(url)))
+
+  return pending.get(url) as Promise<T>
+}
+
+const fetchMessage = async (url: string) => {
+  const response = await fetch(url)
 
   if (!response.ok)
     throw new Error(response.status === 404 ? 'Not found' : 'Service temporarily unavailable')
