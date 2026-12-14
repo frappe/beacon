@@ -8,6 +8,7 @@ from frappe.query_builder.functions import Count, Sum
 from pypika.terms import Case
 
 from beacon.core.alert.reconciler import RuleFailure
+from beacon.core.alert.states import SEVERITIES
 
 # A window with fewer valid events than this never alerts.
 MIN_VALID_EVENTS = 100
@@ -20,9 +21,9 @@ BUDGET_PERIOD = timedelta(days=30)
 
 @dataclass(frozen=True)
 class BurnAlert:
-	"""One multiwindow burn-rate alert from the Google SRE workbook."""
+	"""One multiwindow burn-rate check from the Google SRE workbook."""
 
-	alert_key: str
+	name: str
 	long_window: timedelta
 	short_window: timedelta
 	burn_rate: float
@@ -92,21 +93,26 @@ class BurnPolicy:
 		)
 
 	def get_failures(self, resource: frappe._dict) -> list[RuleFailure]:
-		failures = []
-		for alert in self.alerts:
-			long_rate, short_rate = self.rates[alert.long_window], self.rates[alert.short_window]
-			if long_rate is None or short_rate is None or min(long_rate, short_rate) < alert.burn_rate:
-				continue
+		"""One alert for the service in the region, so one problem gives one alert. It reports the most urgent
+		window that burns, and takes its severity."""
+		burning = [alert for alert in self.alerts if self._is_burning(alert)]
+		if not burning:
+			return []
 
-			detail = (
-				f"Error rate {self._get_error_rate(long_rate)} over the last"
-				f" {format_window(alert.long_window)}, {self._get_error_rate(short_rate)} over the last"
-				f" {format_window(alert.short_window)}."
-			)
-			failures.append(
-				RuleFailure(resource, alert.alert_key, long_rate, detail, self._get_severity(alert))
-			)
-		return failures
+		alert = max(burning, key=lambda alert: SEVERITIES.index(self._get_severity(alert)))
+		long_rate, short_rate = self.rates[alert.long_window], self.rates[alert.short_window]
+		detail = (
+			f"Error rate {self._get_error_rate(long_rate)} over the last"
+			f" {format_window(alert.long_window)}, {self._get_error_rate(short_rate)} over the last"
+			f" {format_window(alert.short_window)}."
+		)
+		return [RuleFailure(resource, value=long_rate, detail=detail, severity=self._get_severity(alert))]
+
+	def _is_burning(self, alert: BurnAlert) -> bool:
+		long_rate, short_rate = self.rates[alert.long_window], self.rates[alert.short_window]
+		return (
+			long_rate is not None and short_rate is not None and min(long_rate, short_rate) >= alert.burn_rate
+		)
 
 	def get_budget_left(self) -> float | None:
 		"""Share of the 30-day error budget left. Before 30 days are measured, valid events are projected to 30 days."""

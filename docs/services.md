@@ -32,16 +32,16 @@ When the query fails or returns no valid events, Beacon adds no Service Minute. 
 
 The burn rate is how fast the service uses its budget: (1 - good / valid) / (1 - SLO). A burn rate of 1 uses the whole 30-day budget in 30 days.
 
-Each burn alert has a long window and a short window. It fires when the burn rate meets or exceeds its limit in both windows. The long window shows that the problem is real. The short window makes the alert resolve a few minutes after the fix.
+Each burn window pair has a long window and a short window. It burns when the burn rate meets or exceeds its limit in both windows. The long window shows that the problem is real. The short window makes the alert resolve a few minutes after the fix.
 
-| Alert key | Budget used | Long window | Short window | Burn rate | Severity |
+| Window | Budget used | Long window | Short window | Burn rate | Severity |
 | --- | --- | --- | --- | --- | --- |
 | `fast` | 2% | 1 hour | 5 minutes | 14.4 | High, pages |
 | `medium` | 5% | 6 hours | 30 minutes | 6 | High, pages |
 | `slow` | 10% | 3 days | 6 hours | 1 | Low |
 | `sla` | Not applicable | 1 hour | 15 minutes | The SLA error rate | High, pages |
 
-The `sla` alert exists only when the service has an SLA target. It fires when the error rate is above `100 - SLA target` percent in both windows.
+The `sla` window exists only when the service has an SLA target. It fires when the error rate is above `100 - SLA target` percent in both windows.
 
 These limits stop false pages:
 
@@ -49,7 +49,7 @@ These limits stop false pages:
 - A window alerts only when Service Minutes cover at least half of it, so a new service does not page on its first bad minutes.
 - A service with "Notify and Call on Burn" off gets Medium instead of High.
 
-A burn alert is a normal alert. Its rule is the service, its title names the error budget problem, its resource is the region (or the global resource for a global service), and its alert key is the name in the table. It fires at once and resolves after 30 minutes without a burn, so a short dip in errors does not resolve it and fire it again. The customer title and description of the service stay separate from the responder problem text.
+A service has one burn alert in each region, so one problem gives one alert. It shows the most urgent window that burns and takes its severity. When only the `slow` window still burns, the alert becomes Low and calls nobody. A burn alert is a normal alert. Its rule is the service, its title names the error budget problem, and its resource is the region (or the global resource for a global service). It fires at once and resolves after 30 minutes without a burn, so a short dip in errors does not resolve it and fire it again. The customer title and description of the service stay separate from the responder problem text.
 
 The error budget for 30 days aggregates the Service Minutes. Until 30 days are measured, Beacon projects the valid events to 30 days.
 
