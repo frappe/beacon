@@ -60,7 +60,7 @@ SELECT ...
 
 Use the `severity` column when one rule has a soft limit and a hard limit. For example, a disk with less than 25% free is Low, and with less than 10% free it is High.
 
-A Pending alert takes the severity of its current row. A Firing alert only goes up in severity, and then it stores the value and detail of the row that made it worse and raises its incident.
+A Pending alert takes the severity of its current row. A Firing alert only goes up in severity, and then it stores the value and detail of the row that made it worse and raises its incident. Each run keeps the newest value and detail of a Firing alert in the cache for 1 hour, with no database write, and the alert form shows them as "Now".
 
 ### HTTP and TLS rules
 

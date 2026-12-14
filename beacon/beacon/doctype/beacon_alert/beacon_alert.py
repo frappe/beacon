@@ -23,6 +23,9 @@ DETAIL_LENGTH = 1000
 # The chat names the first few affected things next to the resource.
 AFFECTED_SHOWN = 3
 SILENCE_LIMIT_HOURS = 30 * 24
+# The newest row of a firing alert lives in the cache, because a firing alert causes no database write.
+NOW_KEY = "beacon:alert-now:{}"
+NOW_SECONDS = 3600
 
 
 class BeaconAlert(Document):
@@ -83,6 +86,7 @@ class BeaconAlert(Document):
 			else:
 				self._save_changes(severity=severity)
 		elif Severity.is_higher(severity, self.severity):
+			self.remember_now(failure, now)
 			self._save_changes(
 				severity=severity,
 				value=failure.value,
@@ -93,7 +97,20 @@ class BeaconAlert(Document):
 			if self.incident:
 				queue_severity_raise(self.name)
 		else:
+			self.remember_now(failure, now)
 			self._save_changes(clean_since=None)
+
+	def remember_now(self, failure: RuleFailure, now: datetime) -> None:
+		"""Keep the newest value and detail for the form. Value and Detail keep the row that fired the alert."""
+		frappe.cache.set_value(
+			NOW_KEY.format(self.name),
+			{"value": failure.value, "detail": failure.detail[:DETAIL_LENGTH], "checked_at": now},
+			expires_in_sec=NOW_SECONDS,
+		)
+
+	def onload(self) -> None:
+		if self.status == "Firing":
+			self.set_onload("now", frappe.cache.get_value(NOW_KEY.format(self.name)))
 
 	def observe_clean(self, rule: frappe._dict, now: datetime) -> None:
 		"""The rule no longer returns the alert. A Pending alert clears at once. A Firing alert recovers

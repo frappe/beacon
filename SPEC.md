@@ -93,7 +93,7 @@ Each rule file lives in the repository of the producer it reads. A rule about on
 - Beacon only reads ClickHouse. Datum owns the schema, the `latest_value` and `counter_increase` views and the read-only `beacon` user.
 - Datum stores `ts` in UTC, and the site runs in UTC. `SiteSetup.configure` sets the time zone on install and on every migrate. Desk shows times in the time zone of each user, as Frappe does. The status page shows times in the visitor's time zone. Its history days stay UTC days.
 - A rule or SLI query error never resolves an alert. A failed fetch never removes a resource.
-- `AlertReconciler` writes alerts only on transitions. `BeaconAlert` saves only the fields that changed.
+- `AlertReconciler` writes alerts only on transitions. `BeaconAlert` saves only the fields that changed. `BeaconAlert.remember_now` keeps the newest row of a Firing alert in the cache for the form.
 - `alerts_recovered_at` records that Beacon acted on the recovery of an incident's alerts, so the sweep acts one time. An alert that joins clears it. A reopen sets it, so the sweep does not close a reopened incident again.
 - After each evaluation and each scheduled region run, every Firing, unsuppressed Medium, High or Critical alert belongs to an open incident. `IncidentCoordinator` owns this and holds one advisory lock per region. Low alerts do not open or join incidents; non-burn Low alerts post once to chat when they fire.
 - A service with an SLA Target also has the burn alert `sla`. It fires when the error rate is above `100 - sla_target` percent in the last hour and in the last 15 minutes.
