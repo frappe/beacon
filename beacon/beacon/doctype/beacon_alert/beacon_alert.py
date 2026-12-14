@@ -77,15 +77,15 @@ class BeaconAlert(Document):
 
 	def observe_failure(self, failure: RuleFailure, rule: frappe._dict, now: datetime) -> None:
 		"""The rule still returns the alert. A Pending alert takes the severity of its row and fires after
-		pending_for. A Firing alert only goes up in severity, keeps the row that made it worse, and raises its
-		incident."""
+		pending_for. A Firing alert takes a new severity with its row. A higher one raises its incident."""
 		severity = failure.severity or rule.severity
 		if self.status == "Pending":
 			if (now - self.started_at).total_seconds() >= rule.pending_for:
 				self.fire(failure, severity, now, rule.get("kind"))
 			else:
 				self._save_changes(severity=severity)
-		elif Severity.is_higher(severity, self.severity):
+		elif severity != self.severity:
+			is_worse = Severity.is_higher(severity, self.severity)
 			self.remember_now(failure, now)
 			self._save_changes(
 				severity=severity,
@@ -94,23 +94,33 @@ class BeaconAlert(Document):
 				affected=failure.affected_json,
 				clean_since=None,
 			)
-			if self.incident:
+			if is_worse and self.incident:
 				queue_severity_raise(self.name)
 		else:
 			self.remember_now(failure, now)
 			self._save_changes(clean_since=None)
 
 	def remember_now(self, failure: RuleFailure, now: datetime) -> None:
-		"""Keep the newest value and detail for the form. Value and Detail keep the row that fired the alert."""
+		"""Keep the newest row for the form and the incident overview. The stored fields keep the row of the
+		last severity change."""
 		frappe.cache.set_value(
 			NOW_KEY.format(self.name),
-			{"value": failure.value, "detail": failure.detail[:DETAIL_LENGTH], "checked_at": now},
+			{
+				"value": failure.value,
+				"detail": failure.detail[:DETAIL_LENGTH],
+				"affected": failure.affected_json,
+				"checked_at": now,
+			},
 			expires_in_sec=NOW_SECONDS,
 		)
 
+	@staticmethod
+	def get_now(name: str) -> dict | None:
+		return frappe.cache.get_value(NOW_KEY.format(name))
+
 	def onload(self) -> None:
 		if self.status == "Firing":
-			self.set_onload("now", frappe.cache.get_value(NOW_KEY.format(self.name)))
+			self.set_onload("now", self.get_now(self.name))
 
 	def observe_clean(self, rule: frappe._dict, now: datetime) -> None:
 		"""The rule no longer returns the alert. A Pending alert clears at once. A Firing alert recovers

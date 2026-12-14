@@ -10,7 +10,7 @@ from frappe.utils import get_datetime, now_datetime
 from beacon.beacon.doctype.beacon_alert.beacon_alert import BeaconAlert
 from beacon.beacon.doctype.beacon_notification.beacon_notification import BeaconNotification
 from beacon.core.alert.rules import BURN_KIND, AlertRules
-from beacon.core.alert.states import OPEN_ALERT_STATUSES, PAGED_SEVERITIES, Severity
+from beacon.core.alert.states import INCIDENT_SEVERITIES, OPEN_ALERT_STATUSES, PAGED_SEVERITIES, Severity
 from beacon.core.exceptions import IncidentActionError
 from beacon.core.incident.chat_message import ChatMessage
 from beacon.core.incident.escalation import IncidentEscalation
@@ -372,7 +372,8 @@ class BeaconIncident(Document):
 		alert.join(self.name)
 		is_worse = Severity.is_higher(alert.severity, self.severity)
 		was_monitoring = self.status == "Monitoring"
-		if not (is_worse or was_monitoring or scope_resource or self.alerts_recovered_at):
+		was_recovered = bool(self.alerts_recovered_at)
+		if not (is_worse or was_monitoring or scope_resource or was_recovered):
 			return
 
 		self.alerts_recovered_at = None
@@ -404,7 +405,9 @@ class BeaconIncident(Document):
 			self.add_update(
 				f"Back to Investigating: {alert.title}. {alert.detail or ''}".strip(), is_public=False
 			)
-		if (is_worse or was_monitoring) and self.severity in PAGED_SEVERITIES:
+		# Recovery stopped the calls, so a new problem before anyone acknowledged calls again.
+		is_unanswered_again = was_recovered and not self.acknowledged_at
+		if (is_worse or was_monitoring or is_unanswered_again) and self.severity in PAGED_SEVERITIES:
 			IncidentEscalation(self).start(wait=False)
 		self.save(ignore_permissions=True)
 
@@ -419,13 +422,19 @@ class BeaconIncident(Document):
 		)
 
 	def record_recovery(self) -> None:
-		"""Beacon's action when no alert of the incident is open any more. Beacon resolves an Internal
-		incident that it made. A person resolves every other incident, so Beacon posts to chat one time."""
+		"""Beacon's action when no alert of the incident is open at Medium or higher any more. Beacon resolves
+		an Internal incident that it made. A person resolves every other incident, so Beacon stops the calls
+		and posts to chat one time."""
 		if (
 			not self.is_open
 			or self.alerts_recovered_at
 			or frappe.db.exists(
-				"Beacon Alert", {"incident": self.name, "status": ("in", OPEN_ALERT_STATUSES)}
+				"Beacon Alert",
+				{
+					"incident": self.name,
+					"status": ("in", OPEN_ALERT_STATUSES),
+					"severity": ("in", INCIDENT_SEVERITIES),
+				},
 			)
 		):
 			return
@@ -435,6 +444,7 @@ class BeaconIncident(Document):
 			self.resolve("All alerts recovered.")
 			return
 
+		IncidentEscalation(self).stop()
 		self.save(ignore_permissions=True)
 		BeaconNotification.announce(
 			self,
@@ -546,11 +556,14 @@ class BeaconIncident(Document):
 		alerts = frappe.get_all(
 			"Beacon Alert",
 			filters={"incident": ("in", names or [""])},
-			fields=["incident", "status"],
+			fields=["incident", "status", "severity"],
 			distinct=True,
 		)
+		# A Low alert does not hold an incident open.
 		recovered = {alert.incident for alert in alerts} - {
-			alert.incident for alert in alerts if alert.status in OPEN_ALERT_STATUSES
+			alert.incident
+			for alert in alerts
+			if alert.status in OPEN_ALERT_STATUSES and alert.severity in INCIDENT_SEVERITIES
 		}
 
 		RecordTransaction.run_each(

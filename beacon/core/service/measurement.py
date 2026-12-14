@@ -148,7 +148,6 @@ class ServiceMeasurement:
 
 			sample.good += good
 			sample.valid += valid
-			sample.reporters += 1
 			if good < valid:
 				sample.bad_resources.append(resource.name)
 		return sample

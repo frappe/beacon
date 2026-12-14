@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hmac
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 import frappe
@@ -33,6 +33,8 @@ MERGE_ATTEMPTS = 3
 # A queued notification that no job took is queued again after the first time, and fails after the second.
 REQUEUE_AFTER = timedelta(minutes=1)
 FAIL_AFTER = timedelta(hours=1)
+# A provider call times out in seconds, so a row in Sending this long belongs to a job that stopped.
+SENDING_LIMIT = timedelta(minutes=10)
 
 
 class BeaconNotification(Document):
@@ -298,6 +300,25 @@ class BeaconNotification(Document):
 			pluck="name",
 		):
 			queue_notification(name)
+
+		BeaconNotification.fail_stopped_sends(now)
+
+	@staticmethod
+	def fail_stopped_sends(now: datetime) -> None:
+		"""A job that stopped during the send leaves its row in Sending. Beacon does not send it again, because
+		the provider may have it, but it tells chat, so a lost call does not stay unseen."""
+		for notification in frappe.get_all(
+			"Beacon Notification",
+			filters={"status": "Sending", "modified": ("<", now - SENDING_LIMIT)},
+			fields=["name", "channel", "incident", "responder"],
+		):
+			frappe.db.set_value(
+				"Beacon Notification",
+				notification.name,
+				{"status": "Failed", "error": "The job stopped during the send. The provider may have it."},
+			)
+			if notification.channel != "Chat":
+				BeaconNotification.report_failed_delivery(notification)
 
 	@staticmethod
 	def acknowledge_calls(incident: str) -> None:

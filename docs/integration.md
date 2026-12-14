@@ -280,7 +280,7 @@ The response has an `ETag`. Beacon signs in with the Frappe API key of a user on
 
 The status is one of Pending, Active, Suspended and Terminated. A Suspended resource gives no alerts. Use it only for a resource that is stopped on purpose, such as a sleeping VM. The optional `url` is the record in the system that owns the resource. The incident Overview links to it.
 
-Beacon marks a resource as Terminated when it is missing from 2 good fetches. A fetch that fails or lists no resources removes nothing. A change to Suspended or Pending is not a removal.
+Beacon marks a resource as Terminated when it is missing from 2 good fetches. A fetch that fails or lists no resources removes nothing. A change to Suspended or Pending is not a removal. When `parent_id` names a resource that Beacon does not know yet, the resource has no parent until Beacon knows it.
 
 ## 9. Sync and watch
 

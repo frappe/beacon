@@ -9,6 +9,7 @@ import frappe
 from frappe.query_builder.functions import Coalesce
 from frappe.utils import get_datetime, now_datetime
 
+from beacon.beacon.doctype.beacon_alert.beacon_alert import BeaconAlert
 from beacon.core.alert.rules import BURN_KIND, AlertRules
 from beacon.core.alert.states import OPEN_ALERT_STATUSES, SEVERITIES
 from beacon.core.resource.registry import ResourceMatch, ResourceRegistry
@@ -108,7 +109,7 @@ class IncidentOverview:
 	@staticmethod
 	def _get_affected(cause: frappe._dict | None) -> list[dict]:
 		"""What fails inside the cause resource. A burn names the reporters that fail now. A rule names what
-		failed when its alert fired or got worse. A name that is a resource of the region links to it."""
+		fails in its newest row. A name that is a resource of the region links to it."""
 		if not cause:
 			return []
 		if cause.rule_kind == BURN_KIND:
@@ -229,6 +230,14 @@ class IncidentOverview:
 		]
 
 	def _get_alerts(self) -> list[frappe._dict]:
+		"""A firing alert shows its newest row."""
+		alerts = self._load_alerts()
+		for alert in alerts:
+			if alert.status == "Firing" and (now := BeaconAlert.get_now(alert.name)):
+				alert.update(value=now["value"], detail=now["detail"], affected=now["affected"])
+		return alerts
+
+	def _load_alerts(self) -> list[frappe._dict]:
 		alert = frappe.qb.DocType("Beacon Alert")
 		rule = frappe.qb.DocType("Beacon Alert Rule")
 		resource = frappe.qb.DocType("Beacon Resource")

@@ -15,11 +15,9 @@ class BeaconServiceMinute(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
-		bad_reporters: DF.Int
 		good: DF.Int
 		minute: DF.Datetime | None
 		region: DF.Link | None
-		reporters: DF.Int
 		service: DF.Link | None
 		status: DF.Literal[
 			"Operational", "Degraded", "Partial Outage", "Major Outage", "Maintenance", "Unknown"

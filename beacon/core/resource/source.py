@@ -192,7 +192,8 @@ class ResourceSync:
 		existing.update({name: frappe._dict(parent_resource=None) for name, _ in inserts})
 
 	def _set_parents(self, changes: dict, rows: list[SourceRow], existing: dict) -> None:
-		"""Point each row at its listed parent. An unknown parent keeps the last known parent."""
+		"""Point each row at its listed parent. An unknown parent clears the link until Beacon knows it, so an
+		old parent that ends cannot turn off the checks of a live resource."""
 		orphans = 0
 		for row in rows:
 			name = ResourceRegistry.make_name(self.region, row.resource_id)
@@ -202,7 +203,7 @@ class ResourceSync:
 			parent = ResourceRegistry.make_name(self.region, row.parent_id) if row.parent_id else None
 			if parent and parent not in existing:
 				orphans += 1
-				continue
+				parent = None
 			if existing[name].parent_resource != parent:
 				changes.setdefault(name, {})["parent_resource"] = parent
 

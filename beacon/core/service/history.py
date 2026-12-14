@@ -12,12 +12,7 @@ class ServiceSample:
 
 	good: int = 0
 	valid: int = 0
-	reporters: int = 0
 	bad_resources: list[str] = field(default_factory=list)
-
-	@property
-	def bad_reporters(self) -> int:
-		return len(self.bad_resources)
 
 	@property
 	def ratio(self) -> float | None:
@@ -41,7 +36,5 @@ class ServiceHistory:
 				"status": status,
 				"good": sample.good,
 				"valid": sample.valid,
-				"reporters": sample.reporters,
-				"bad_reporters": sample.bad_reporters,
 			}
 		).insert(ignore_permissions=True)

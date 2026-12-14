@@ -7,6 +7,7 @@ import frappe
 from frappe.utils import get_datetime, now_datetime
 
 from beacon.beacon.doctype.beacon_notification.beacon_notification import BeaconNotification
+from beacon.core.alert.states import INCIDENT_SEVERITIES, OPEN_ALERT_STATUSES
 from beacon.core.incident.chat_message import ChatMessage
 from beacon.core.transaction import RecordTransaction
 
@@ -50,6 +51,20 @@ class IncidentEscalation:
 	def is_active(self) -> bool:
 		return self.incident.escalation in ACTIVE_ESCALATIONS
 
+	@property
+	def is_suppressed(self) -> bool:
+		"""Every open alert is in a maintenance or a silence. The calls wait until one is not."""
+		suppressed = frappe.get_all(
+			"Beacon Alert",
+			filters={
+				"incident": self.incident.name,
+				"status": ("in", OPEN_ALERT_STATUSES),
+				"severity": ("in", INCIDENT_SEVERITIES),
+			},
+			pluck="suppressed",
+		)
+		return bool(suppressed) and all(suppressed)
+
 	def start(self, wait: bool) -> None:
 		"""Start with the first responder, at once or after the page delay. Does not save."""
 		self.incident.page_round = 1
@@ -62,7 +77,7 @@ class IncidentEscalation:
 
 	def step(self) -> None:
 		"""After the page delay, call the first responder. While calling, move on to the next one."""
-		if self.settings.paging_paused:
+		if self.settings.paging_paused or self.is_suppressed:
 			return
 		if self.incident.escalation == "Calling":
 			self.move_to_next_responder()

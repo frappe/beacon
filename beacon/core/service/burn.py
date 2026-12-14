@@ -17,9 +17,6 @@ MIN_WINDOW_COVERAGE = 0.5
 
 BUDGET_PERIOD = timedelta(days=30)
 
-# A burn alert pages only when, in one minute of its short window, this many reporters were bad, or all of them when fewer reported.
-MIN_BAD_REPORTERS_TO_PAGE = 3
-
 
 @dataclass(frozen=True)
 class BurnAlert:
@@ -51,7 +48,6 @@ BURN_WINDOWS = sorted(
 class WindowSums:
 	good: int
 	valid: int
-	paging_minutes: int
 	minutes: int
 
 	def get_burn_rate(self, window: timedelta, error_budget: float) -> float | None:
@@ -138,23 +134,18 @@ class BurnPolicy:
 		return f"{100 * burn_rate * self.error_budget:.2f}%"
 
 	def _get_severity(self, alert: BurnAlert) -> str:
-		if not alert.can_page or not self.windows[alert.short_window].paging_minutes:
+		if not alert.can_page:
 			return "Low"
 		return "High" if self.service.page_on_burn else "Medium"
 
 	def _load_window_sums(self) -> dict[timedelta, WindowSums]:
 		minute = frappe.qb.DocType("Beacon Service Minute")
-		# A minute stored before Beacon counted reporters has 0, so it needs the full count.
-		is_paging_minute = (minute.bad_reporters >= MIN_BAD_REPORTERS_TO_PAGE) | (
-			(minute.reporters > 0) & (minute.bad_reporters >= minute.reporters)
-		)
 		columns = []
 		for window in BURN_WINDOWS:
 			since = minute.minute > self.minute - window
 			columns += [
 				Sum(Case().when(since, minute.good).else_(0)),
 				Sum(Case().when(since, minute.valid).else_(0)),
-				Sum(Case().when(since & is_paging_minute, 1).else_(0)),
 				Count(Case().when(since, 1)),
 			]
 		row = (
@@ -168,7 +159,7 @@ class BurnPolicy:
 		).run()[0]
 		values = [int(value or 0) for value in row]
 		return {
-			window: WindowSums(*values[4 * index : 4 * index + 4])
+			window: WindowSums(*values[3 * index : 3 * index + 3])
 			for index, window in enumerate(BURN_WINDOWS)
 		}
 

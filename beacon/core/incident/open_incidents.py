@@ -14,15 +14,32 @@ OPEN_FOR = timedelta(days=1)
 
 
 class OpenIncidents:
-	"""The incidents that stay open for more than a day."""
+	"""The incidents that stay open for more than a day without an update."""
 
 	@staticmethod
 	def remind() -> None:
-		"""Scheduled daily: post one table of the incidents open for more than a day, oldest first."""
+		"""Scheduled daily: post one table of the incidents open for more than a day with no update in that day,
+		oldest first. An incident that someone works on needs no reminder."""
 		now = now_datetime()
+		updated = frappe.get_all(
+			"Beacon Incident Update",
+			# Beacon's own updates run as Administrator and are not work by a person.
+			filters={
+				"parenttype": "Beacon Incident",
+				"posted_at": (">=", now - OPEN_FOR),
+				"posted_by": ("!=", "Administrator"),
+			},
+			pluck="parent",
+			distinct=True,
+		)
 		incidents = frappe.get_all(
 			"Beacon Incident",
-			filters={"type": "Incident", "status": ("in", OPEN_STATUSES), "creation": ("<", now - OPEN_FOR)},
+			filters={
+				"type": "Incident",
+				"status": ("in", OPEN_STATUSES),
+				"creation": ("<", now - OPEN_FOR),
+				"name": ("not in", updated or [""]),
+			},
 			fields=["name", "title", "severity", "status", "creation"],
 			order_by="creation asc",
 		)
@@ -31,6 +48,6 @@ class OpenIncidents:
 
 		BeaconNotification.queue(
 			"Chat",
-			f"📋 **Incidents open for more than a day: {len(incidents)}.** Resolve each one or post an update.\n\n"
+			f"📋 **Incidents open for more than a day with no update: {len(incidents)}.** Resolve each one or post an update.\n\n"
 			+ ChatMessage.incident_table(incidents, now),
 		)

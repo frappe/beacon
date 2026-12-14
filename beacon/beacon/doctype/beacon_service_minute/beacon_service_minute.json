@@ -11,9 +11,7 @@
   "column_break_46",
   "status",
   "good",
-  "valid",
-  "reporters",
-  "bad_reporters"
+  "valid"
  ],
  "fields": [
   {
@@ -66,24 +64,12 @@
    "fieldtype": "Int",
    "label": "Valid",
    "read_only": 1
-  },
-  {
-   "fieldname": "reporters",
-   "fieldtype": "Int",
-   "label": "Reporters",
-   "read_only": 1
-  },
-  {
-   "fieldname": "bad_reporters",
-   "fieldtype": "Int",
-   "label": "Bad Reporters",
-   "read_only": 1
   }
  ],
  "in_create": 1,
  "link_display_mode": "Search",
  "links": [],
- "modified": "2026-11-13 14:20:57.020724",
+ "modified": "2026-12-14 06:20:00.000000",
  "modified_by": "Administrator",
  "module": "Beacon",
  "name": "Beacon Service Minute",

@@ -17,7 +17,7 @@ Each row has these columns:
 
 A pair of `resource_id` and `alert_key` occurs one time. A duplicate pair, a missing column or more than 50,000 rows fails the whole query.
 
-Beacon keeps the first 50 entries of `affected`, each cut to 200 characters, with the detail: when the alert fires and when it gets worse. The Overview tab of the incident lists them. A name that is the `resource_id` of a resource in the region links to its Metrics, Log viewer and owner. An SLO burn lists the reporters that fail now instead. The chat message names the first 3 next to the resource.
+Beacon keeps the first 50 entries of `affected`, each cut to 200 characters, with the detail: when the alert fires and when its severity changes. The Overview tab of the incident lists them, from the newest row while the alert fires. A name that is the `resource_id` of a resource in the region links to its Metrics, Log viewer and owner. An SLO burn lists the reporters that fail now instead. The chat message names the first 3 next to the resource.
 
 Keep rules few. Each rule must point to one fix. Put a family of checks, such as all disk checks of a host, in one rule, and use the check name as the `alert_key`. Do not add a rule for one site or one VM when its own layer already tells its owner.
 
@@ -60,7 +60,7 @@ SELECT ...
 
 Use the `severity` column when one rule has a soft limit and a hard limit. For example, a disk with less than 25% free is Low, and with less than 10% free it is High.
 
-A Pending alert takes the severity of its current row. A Firing alert only goes up in severity, and then it stores the value and detail of the row that made it worse and raises its incident. Each run keeps the newest value and detail of a Firing alert in the cache for 1 hour, with no database write, and the alert form shows them as "Now".
+A Pending alert takes the severity of its current row. A Firing alert takes the severity of its current row and stores the value and detail of that row. A higher severity raises its incident. A lower one does not lower the incident and calls nobody. A Low alert does not hold an incident open. Each run keeps the newest value and detail of a Firing alert in the cache for 1 hour, with no database write, and the alert form and the incident overview show them.
 
 ### HTTP and TLS rules
 
