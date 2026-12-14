@@ -202,7 +202,9 @@ class IncidentCoordinator:
 		}
 
 	def _load_open_incidents(self) -> list[OpenIncident]:
-		"""The open incidents with a scope in this region, newest first, with their alerts of this region."""
+		"""The open incidents with a scope in this region, newest first, with their alerts of this region.
+		Only an alert that fires unsuppressed at Medium or higher steers matching. After the first 30 minutes,
+		only the alerts that came in that time steer it, so an old incident does not collect new problems."""
 		incidents = {
 			incident.name: OpenIncident(**incident)
 			for incident in frappe.get_all(
@@ -219,9 +221,16 @@ class IncidentCoordinator:
 		for alert in frappe.get_all(
 			"Beacon Alert",
 			filters={"incident": ("in", names or [""]), "region": self.region},
-			fields=["incident", "rule", "resource", "status"],
+			fields=["incident", "rule", "resource", "status", "severity", "suppressed", "creation"],
 		):
+			incident = incidents[alert.incident]
 			is_burn = alert.rule in self.burn_rules
-			related = self._get_related_resources(alert, is_burn) if alert.status == "Firing" else None
-			incidents[alert.incident].add_alert(alert.rule, is_burn, related)
+			is_steering = (
+				alert.status == "Firing"
+				and not alert.suppressed
+				and alert.severity in INCIDENT_SEVERITIES
+				and (incident.is_young(self.now) or alert.creation <= incident.creation + YOUNG_INCIDENT)
+			)
+			related = self._get_related_resources(alert, is_burn) if is_steering else None
+			incident.add_alert(alert.rule, is_burn, related)
 		return [incident for incident in incidents.values() if incident.matches]
