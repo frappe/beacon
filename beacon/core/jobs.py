@@ -127,6 +127,13 @@ def remind_postmortems() -> None:
 
 
 @run_as_admin
+def remind_open_incidents() -> None:
+	from beacon.core.incident.open_incidents import OpenIncidents
+
+	OpenIncidents.remind()
+
+
+@run_as_admin
 def notify_subscribers(incident: str, update: str) -> None:
 	from beacon.core.incident.subscription import IncidentSubscription
 

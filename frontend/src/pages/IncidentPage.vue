@@ -21,7 +21,7 @@ const STAGE_ICONS: Record<string, string> = {
   Monitoring: 'lucide-circle-dot',
   Resolved: 'lucide-circle-check',
   Scheduled: 'lucide-clock',
-  'In progress': 'lucide-circle-dot-dashed',
+  'In Progress': 'lucide-circle-dot-dashed',
   Completed: 'lucide-circle-check',
 }
 

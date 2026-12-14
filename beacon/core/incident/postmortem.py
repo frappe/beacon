@@ -7,13 +7,11 @@ import frappe
 from frappe.utils import get_datetime, now_datetime, strip_html_tags
 
 from beacon.beacon.doctype.beacon_notification.beacon_notification import BeaconNotification
-from beacon.core.alert.states import PAGED_SEVERITIES
 from beacon.core.incident.chat_message import ChatMessage
 
 if TYPE_CHECKING:
 	from beacon.beacon.doctype.beacon_incident.beacon_incident import BeaconIncident
 
-LONG_INCIDENT = timedelta(hours=1)
 # Beacon reminds the team once at 3 days and once at 7 days after the resolve.
 REMINDER_DAYS = (3, 7)
 
@@ -28,33 +26,21 @@ TEMPLATE = """<h3>Summary</h3><p></p>
 
 
 class Postmortem:
-	"""Decides when an incident needs a postmortem, and reminds the team until someone writes it."""
+	"""An incident needs a postmortem when it is published or a person marks it. Beacon reminds the team until
+	someone writes it."""
 
 	def __init__(self, incident: BeaconIncident):
 		self.incident = incident
 
 	def prepare_on_resolve(self) -> None:
-		"""Mark the incident when it needs a postmortem, and start the RCA from the template."""
+		"""Start the RCA from the template when the incident needs a postmortem."""
 		incident = self.incident
-		if incident.type != "Incident":
-			return
-		if not incident.postmortem_required:
-			incident.postmortem_required = int(self.is_required)
-		if incident.postmortem_required and not incident.rca:
+		if incident.type == "Incident" and self.is_required and not incident.rca:
 			incident.rca = TEMPLATE
 
 	@property
 	def is_required(self) -> bool:
-		"""The triggers that the Google SRE book suggests: customer impact, high severity, a long outage, or late detection.
-		Only a paged incident counts as a long outage, so a Low or Medium incident that stays open is not one."""
-		incident = self.incident
-		duration = get_datetime(incident.resolved_at or now_datetime()) - get_datetime(incident.creation)
-		return (
-			incident.visibility != "Internal"
-			or incident.severity == "Critical"
-			or incident.detected_by == "Customer"
-			or (incident.severity in PAGED_SEVERITIES and duration > LONG_INCIDENT)
-		)
+		return bool(self.incident.postmortem_required) or self.incident.visibility != "Internal"
 
 	@staticmethod
 	def remind_missing() -> None:
@@ -63,7 +49,7 @@ class Postmortem:
 		names = frappe.get_all(
 			"Beacon Incident",
 			filters={
-				"postmortem_required": 1,
+				"type": "Incident",
 				"status": "Resolved",
 				"resolved_at": ("between", [now - timedelta(days=8), now - timedelta(days=3)]),
 			},
@@ -72,7 +58,7 @@ class Postmortem:
 		for name in names:
 			incident = frappe.get_doc("Beacon Incident", name)
 			days = (now - get_datetime(incident.resolved_at)).days
-			if days in REMINDER_DAYS and is_empty(incident.rca):
+			if days in REMINDER_DAYS and Postmortem(incident).is_required and is_empty(incident.rca):
 				BeaconNotification.queue(
 					"Chat",
 					f"📝 **Postmortem needed for {ChatMessage.link(name)}.**"

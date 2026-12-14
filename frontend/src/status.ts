@@ -69,15 +69,10 @@ const SEVERITY: Status[] = [
   'Major Outage',
 ]
 
-export const stateOf = (service: Service): Status => (service.stale ? 'Unknown' : service.status)
-
 export const isCalm = (status: Status) => status === 'Operational' || status === 'Unknown'
 
 export const worstOf = (statuses: Status[]) =>
-  statuses.reduce<Status>(
-    (a, b) => (SEVERITY.indexOf(b) > SEVERITY.indexOf(a) ? b : a),
-    'Operational',
-  )
+  statuses.reduce<Status>((a, b) => (SEVERITY.indexOf(b) > SEVERITY.indexOf(a) ? b : a), 'Unknown')
 
 export const impactText = (day: Day) => {
   const major = day.outage_minutes - day.partial_outage_minutes
@@ -171,26 +166,27 @@ export const lastIssue = <T extends Day>(days: T[]) =>
   days.filter((item) => item.date < today() && !isCalm(item.status)).at(-1)
 
 export const regionNote = (services: Service[]) => {
-  const affected = services.filter((service) => !isCalm(stateOf(service)))
+  const affected = services.filter((service) => !isCalm(service.status))
+  const operational = services.filter((service) => service.status === 'Operational').length
   const total = services.length
 
-  if (services.every((service) => service.stale)) return 'No data'
-  if (!affected.length) return `All ${total} services operational`
-  if (affected.every((service) => stateOf(service) === 'Maintenance'))
+  if (!operational && !affected.length) return 'No data'
+  if (!affected.length)
+    return operational === total
+      ? `All ${total} services operational`
+      : `${operational} of ${total} operational`
+  if (affected.every((service) => service.status === 'Maintenance'))
     return `${affected.length} of ${total} in maintenance`
 
   return `${affected.length} of ${total} affected`
 }
 
-export const uptimeOver = (service: Service, length: number) => {
+export const uptimeText = (service: Service) => {
   if (service.measurement === 'Declared') return 'Set by incidents'
 
-  const since = new Date(Date.now() - (length - 1) * 86400000).toISOString().slice(0, 10)
-  const days = service.days.filter((day) => day.date >= since && typeof day.uptime === 'number')
+  const value = service.uptime
 
-  if (!days.length) return 'No data'
-
-  const value = days.reduce((sum, day) => sum + (day.uptime ?? 0), 0) / days.length
+  if (typeof value !== 'number') return 'No data'
 
   return `${value === 100 ? 100 : (Math.floor(value * 100) / 100).toFixed(2)}%`
 }

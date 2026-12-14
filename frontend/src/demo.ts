@@ -140,7 +140,7 @@ const openIncidents: Partial<Record<State, Planned>> = {
     id: 'w2hd8n',
     title: 'Database upgrade in Singapore',
     type: 'Maintenance',
-    status: 'In progress',
+    status: 'In Progress',
     minutesAgo: 36,
     length: 120,
   },
@@ -428,7 +428,7 @@ const buildPastIncident = (item: IncidentSummary): IncidentDetail => {
         message: maintenance ? 'The work is complete.' : 'Everything is back to normal.',
       },
       {
-        status: maintenance ? 'In progress' : 'Investigating',
+        status: maintenance ? 'In Progress' : 'Investigating',
         posted_at: item.started_at,
         message: maintenance ? 'The work has started.' : 'We are looking into reports of errors.',
       },

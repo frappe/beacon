@@ -62,9 +62,9 @@ The status of a service in a region comes from the SLI of the last minute.
 2. Else, when the region is not OK or the service has no valid measurement, the status is Unknown.
 3. Else the SLI sets it: 99.5% or more is Operational, 95% or more is Degraded, the Major Outage Below value of the service (80% by default) or more is Partial Outage, and less is Major Outage.
 
-A worse status must stay for 3 minutes before Beacon shows it. A better status must stay for 2 minutes.
+A worse status must stay for 3 minutes before Beacon shows it. A better status must stay for 2 minutes. Minutes that all move the same way count together, and Beacon shows the one nearest to the current status. So Operational and Degraded minutes in turn end a Major Outage at Degraded. An Unknown minute is not evidence of a known status, so it never counts together with one.
 
-The status page shows the worse of the measured status and the impact of open published incidents. The measurement and the status page load that impact through one loader, and only Public incidents count. Unknown shows as grey "Status unavailable", never as the last green state.
+The status page shows the worse of the measured status and the impact of open published incidents. The measurement and the status page load that impact through one loader, and only Public incidents count. Unknown shows as grey "No data", never as the last green state or the uptime. The page shows the status that the server sends and adds no rule of its own. A region with Unknown services does not say that all its services are operational.
 
 ## Uptime
 
@@ -78,4 +78,4 @@ Services with the same `status_page_group` show under one heading with that name
 
 ## The status page
 
-The status page is a Vue app at `/` of the Beacon site. It reads only these guest methods: `get_status`, `get_history` and `get_incident`, which takes the public ID of the incident link. They return only published data and cache each result for 60 seconds, so traffic during an outage does not reach ClickHouse. An action that changes published data clears the cache keys that it changes.
+The status page is a Vue app at `/` of the Beacon site. It reads only these guest methods: `get_status`, `get_history` and `get_incident`, which takes the public ID of the incident link. They return only published data and cache each result for 60 seconds, so traffic during an outage does not reach ClickHouse. An action that changes published data clears the cache keys that it changes after its commit, so a request before the commit cannot cache the old data again.

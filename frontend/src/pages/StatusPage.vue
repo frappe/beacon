@@ -4,7 +4,7 @@ import { computed, onUnmounted, ref } from 'vue'
 import { formatShortTime, useCall } from '@/api.ts'
 import RegionCard from '@/components/RegionCard.vue'
 import StatusVerdict from '@/components/StatusVerdict.vue'
-import { shortDate, stateOf, worstOf } from '@/status.ts'
+import { shortDate, worstOf } from '@/status.ts'
 import type { HistoryData, Region, StatusData } from '@/types.ts'
 
 const { data, error } = useCall<StatusData>('get_status', () => ({}), 60)
@@ -22,7 +22,7 @@ const groups = computed<Region[]>(() => {
 
   if (!global.length) return data.value.regions
 
-  const status = worstOf(global.map(stateOf))
+  const status = worstOf(global.map((service) => service.status))
 
   return [
     { region: 'global', title: 'Global services', status, services: global },

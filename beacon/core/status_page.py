@@ -65,8 +65,9 @@ class StatusCache:
 
 	@staticmethod
 	def clear(public_id: str) -> None:
-		for key in (StatusCache.STATUS, StatusCache.HISTORY, StatusCache.incident_key(public_id)):
-			frappe.cache.delete_value(key)
+		"""Clear after the commit. A guest request before the commit would cache the old data again."""
+		keys = (StatusCache.STATUS, StatusCache.HISTORY, StatusCache.incident_key(public_id))
+		frappe.db.after_commit.add(lambda: frappe.cache.delete_value(keys))
 
 
 class StatusPage:

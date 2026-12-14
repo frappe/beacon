@@ -24,19 +24,31 @@ class ServiceStatus:
 		self.minute = minute
 
 	def apply(self, computed: str) -> None:
-		"""A worse status must hold 3 minutes and a better one 2. Maintenance applies at once."""
+		"""A worse status must hold 3 minutes and a better one 2. Maintenance applies at once.
+		Minutes that move the same way keep one candidate: the move nearest to the current status, which held the
+		whole time. So Operational and Degraded minutes in turn still end a Major Outage. Unknown is no evidence of
+		a known status, so it never shares a candidate with one."""
 		if computed in (self.state.status, "Maintenance"):
 			self._set(computed)
 			return
 
-		if self.state.candidate_status != computed:
+		is_better = self.get_rank(computed) < self.get_rank(self.state.status)
+		candidate = self.state.candidate_status
+		is_known = "Unknown" not in (self.state.status, candidate, computed)
+		if candidate == computed or (
+			candidate
+			and is_known
+			and (self.get_rank(candidate) < self.get_rank(self.state.status)) == is_better
+		):
+			nearest = max if is_better else min
+			self.state.candidate_status = nearest(candidate, computed, key=self.get_rank)
+		else:
 			self.state.candidate_status = computed
 			self.state.candidate_since = self.minute
 
-		is_better = self.get_rank(computed) < self.get_rank(self.state.status)
 		hold = BETTER_STATUS_HOLD if is_better else WORSE_STATUS_HOLD
 		if self.minute - get_datetime(self.state.candidate_since) >= hold:
-			self._set(computed)
+			self._set(self.state.candidate_status)
 
 	@staticmethod
 	def from_ratio(ratio: float, major_outage_below: float) -> str:
