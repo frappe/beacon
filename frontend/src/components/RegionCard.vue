@@ -36,15 +36,15 @@ const latest = computed(() => {
       <template #header="{ opened, toggle }">
         <button
           type="button"
-          class="group flex items-center gap-2.5 rounded-t-6 border-b border-outline-gray-1 bg-surface-gray-0 px-4 py-3.5 text-left"
+          class="group flex min-w-0 items-center gap-2.5 rounded-t-6 border-b border-outline-gray-1 bg-surface-gray-0 px-4 py-3.5 text-left"
           :aria-expanded="opened"
           @click="toggle"
         >
-          <RegionFlag :title="region.title" />
-          <span class="text-base-medium text-ink-gray-9">{{ region.title }}</span>
+          <RegionFlag :title="region.title" class="shrink-0" />
+          <span class="truncate text-base-medium text-ink-gray-9">{{ region.title }}</span>
 
           <span
-            class="flex items-center gap-0.5 text-sm"
+            class="flex shrink-0 items-center gap-0.5 text-sm"
             :class="isCalm(region.status) ? 'text-ink-gray-6 group-hover:text-ink-gray-9' : `text-sm-medium ${TONES[region.status].ink}`"
           >
             {{ regionNote(region.services) }}
@@ -56,14 +56,14 @@ const latest = computed(() => {
           </span>
 
           <span
-            class="ml-auto text-sm text-ink-gray-5"
+            class="ml-auto text-sm text-ink-gray-5 max-sm:hidden"
             v-text="checkedText(region.services, now)"
           />
         </button>
 
         <Collapsable :opened="!opened" headless>
-          <div class="flex flex-col gap-4 px-4 py-4">
-            <ul class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-gray-6">
+          <div class="flex flex-col gap-2 p-4">
+            <ul class="mb-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-ink-gray-6">
               <li
                 v-for="service in region.services"
                 :key="service.service"
@@ -80,24 +80,22 @@ const latest = computed(() => {
               </li>
             </ul>
 
-            <div class="flex flex-col gap-2">
-              <UptimeBars :days="combined" />
+            <UptimeBars :days="combined" />
 
-              <p class="flex justify-between gap-4 text-p-xs text-ink-gray-5">
-                <span>90 days ago</span>
-                <span v-if="latest" class="truncate">
-                  <span class="text-ink-gray-7" v-text="`Last issue ${shortDate(latest.date)}`" />
-                  · {{ latest.names }}
-                </span>
-                <span v-else>No issues</span>
-                <span>Today</span>
-              </p>
-            </div>
+            <p class="flex justify-between gap-4 text-xs text-ink-gray-5">
+              <span>90 days ago</span>
+              <span v-if="latest" class="min-w-0 truncate max-sm:hidden">
+                <span class="text-ink-gray-7" v-text="`Last issue ${shortDate(latest.date)}`" />
+                · {{ latest.names }}
+              </span>
+              <span v-else>No issues</span>
+              <span>Today</span>
+            </p>
           </div>
         </Collapsable>
       </template>
 
-      <ul class="flex flex-col gap-5 px-4 py-4">
+      <ul class="flex flex-col gap-5 p-4">
         <li
           v-for="service in region.services"
           :key="service.service"
@@ -107,7 +105,7 @@ const latest = computed(() => {
           <StatusIcon :status="service.status" />
 
           <span
-            class="flex items-center gap-1.5"
+            class="min-w-0"
             :class="isCalm(service.status) ? 'text-ink-gray-8' : `text-base-medium ${TONES[service.status].ink}`"
           >
             {{ service.title }}

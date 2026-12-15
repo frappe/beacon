@@ -42,40 +42,36 @@ const past = computed(() => history.data.value?.incidents.slice(0, 4) ?? [])
   <div v-else-if="data" class="flex flex-col gap-6">
     <StatusVerdict :data="data" />
 
-    <section class="flex flex-col gap-6">
-      <RegionCard v-for="region in groups" :key="region.region" :region="region" :now="now" />
-    </section>
+    <RegionCard v-for="region in groups" :key="region.region" :region="region" :now="now" />
 
-    <div class="grid gap-6" :class="planned.length ? 'grid-cols-2 max-md:grid-cols-1' : ''">
+    <div class="grid gap-6" :class="{ 'md:grid-cols-2': planned.length }">
       <section
         v-if="planned.length"
-        class="flex flex-col overflow-hidden rounded-6 border border-outline-gray-1.5"
+        class="flex flex-col divide-y divide-outline-gray-1 overflow-hidden rounded-6 border border-outline-gray-1.5"
       >
-        <h2
-          class="flex h-11 items-center justify-between border-b border-outline-gray-1 bg-surface-gray-0 px-4 text-base-medium text-ink-gray-9"
-        >
+        <h2 class="flex h-11 items-center bg-surface-gray-0 px-4 text-lg-semibold text-ink-gray-9">
           Scheduled maintenance
         </h2>
 
-        <div class="flex flex-col divide-y divide-outline-gray-1">
-          <RouterLink
-            v-for="item in planned"
-            :key="item.id"
-            :to="`/incidents/${item.id}`"
-            class="flex items-baseline justify-between gap-3 px-4 py-3 text-base text-ink-gray-8 hover:text-ink-gray-9"
-          >
-            {{ item.title }}
-            <span
-              class="shrink-0 text-sm text-ink-gray-6"
-              v-text="formatShortTime(item.scheduled_start)"
-            />
-          </RouterLink>
-        </div>
+        <RouterLink
+          v-for="item in planned"
+          :key="item.id"
+          :to="`/incidents/${item.id}`"
+          class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-4 py-3 text-base text-ink-gray-8 hover:text-ink-gray-9"
+        >
+          {{ item.title }}
+          <span
+            class="shrink-0 text-sm text-ink-gray-6"
+            v-text="formatShortTime(item.scheduled_start)"
+          />
+        </RouterLink>
       </section>
 
-      <section class="flex flex-col overflow-hidden rounded-6 border border-outline-gray-1.5">
+      <section
+        class="flex flex-col divide-y divide-outline-gray-1 overflow-hidden rounded-6 border border-outline-gray-1.5"
+      >
         <h2
-          class="flex h-11 items-center justify-between border-b border-outline-gray-1 bg-surface-gray-0 px-4 text-base-medium text-ink-gray-9"
+          class="flex h-11 items-center justify-between bg-surface-gray-0 px-4 text-lg-semibold text-ink-gray-9"
         >
           Past incidents
           <RouterLink to="/history" class="text-sm text-ink-gray-6 hover:text-ink-gray-9">
@@ -83,22 +79,19 @@ const past = computed(() => history.data.value?.incidents.slice(0, 4) ?? [])
           </RouterLink>
         </h2>
 
-        <div v-if="past.length" class="flex flex-col divide-y divide-outline-gray-1">
-          <RouterLink
-            v-for="item in past"
-            :key="item.id"
-            :to="`/incidents/${item.id}`"
-            class="grid grid-cols-[4rem_1fr] items-baseline gap-3 px-4 py-3 text-base text-ink-gray-8 hover:text-ink-gray-9"
-          >
-            <span
-              class="text-sm tabular-nums text-ink-gray-6"
-              v-text="shortDate(item.started_at)"
-            />
-            {{ item.title }}
-          </RouterLink>
-        </div>
+        <RouterLink
+          v-for="item in past"
+          :key="item.id"
+          :to="`/incidents/${item.id}`"
+          class="grid grid-cols-[4rem_1fr] items-baseline gap-3 px-4 py-3 text-base text-ink-gray-8 hover:text-ink-gray-9"
+        >
+          <span class="text-sm tabular-nums text-ink-gray-6" v-text="shortDate(item.started_at)" />
+          {{ item.title }}
+        </RouterLink>
 
-        <p v-else class="px-4 py-3 text-base text-ink-gray-6">No incidents in the past 90 days</p>
+        <p v-if="!past.length" class="px-4 py-3 text-base text-ink-gray-6">
+          No incidents in the past 90 days
+        </p>
       </section>
     </div>
   </div>

@@ -66,12 +66,10 @@ const isDone = (status: string) => status === 'Resolved' || status === 'Complete
     </Teleport>
 
     <header class="flex flex-col gap-3">
-      <div class="flex items-center gap-3">
-        <h1 class="flex items-center gap-3 text-base-semibold text-ink-gray-9">
-          {{ data.title }}
-          <Badge :label="data.status" :theme="data.resolved_at ? 'green' : 'amber'" />
-        </h1>
-      </div>
+      <h1 class="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl-semibold text-ink-gray-9">
+        {{ data.title }}
+        <Badge :label="data.status" :theme="data.resolved_at ? 'green' : 'amber'" />
+      </h1>
 
       <dl class="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-1 text-p-base">
         <template v-for="[ label, value ] in times" :key="label">
@@ -86,32 +84,32 @@ const isDone = (status: string) => status === 'Resolved' || status === 'Complete
       class="overflow-hidden rounded-6 border border-outline-gray-1.5"
     >
       <h2
-        class="flex items-center border-b border-outline-gray-1 bg-surface-gray-0 px-5 py-3.5 text-base-semibold text-ink-gray-9"
+        class="flex items-center border-b border-outline-gray-1 bg-surface-gray-0 px-4 py-3.5 text-lg-semibold text-ink-gray-9 sm:px-5"
       >
-        Affected Components
+        Affected components
       </h2>
 
-      <ul class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-3 px-5 py-4">
-        <li v-for="group in regions" :key="group.region" class="contents">
+      <ul class="grid gap-y-3 px-4 py-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6 sm:px-5">
+        <li v-for="group in regions" :key="group.region" class="flex flex-col gap-1 sm:contents">
           <span class="flex h-5 items-center gap-2 text-base-medium text-ink-gray-9">
             <RegionFlag v-if="group.region" :title="group.region" small />
             <span v-else class="lucide-earth size-4 shrink-0 text-ink-gray-9" aria-hidden="true" />
             {{ group.region || 'Global' }}
           </span>
 
-          <span class="text-base leading-5 text-ink-gray-8">{{ group.titles.join(', ') }}</span>
+          <span class="text-p-base text-ink-gray-8">{{ group.titles.join(', ') }}</span>
         </li>
       </ul>
     </section>
 
     <section class="overflow-hidden rounded-6 border border-outline-gray-1.5">
       <h2
-        class="flex items-center border-b py-3.5 border-outline-gray-1 bg-surface-gray-0 px-5 text-base-semibold text-ink-gray-9"
+        class="flex items-center border-b border-outline-gray-1 bg-surface-gray-0 px-4 py-3.5 text-lg-semibold text-ink-gray-9 sm:px-5"
       >
         Timeline
       </h2>
 
-      <ol v-if="data.updates.length" class="flex flex-col px-5 py-5">
+      <ol v-if="data.updates.length" class="flex flex-col p-4 sm:p-5">
         <li
           v-for="update in data.updates"
           :key="update.posted_at"
@@ -159,11 +157,11 @@ const isDone = (status: string) => status === 'Resolved' || status === 'Complete
         </li>
       </ol>
 
-      <p v-else class="px-5 py-5 text-sm text-ink-gray-6">No updates yet.</p>
+      <p v-else class="p-4 text-sm text-ink-gray-6 sm:p-5">No updates yet.</p>
     </section>
 
     <section v-if="data.public_rca" class="flex flex-col gap-2 rounded-5 bg-surface-gray-1 p-4">
-      <h2 class="text-base-semibold text-ink-gray-9">Root cause</h2>
+      <h2 class="text-lg-semibold text-ink-gray-9">Root cause</h2>
 
       <div
         class="prose prose-sm max-w-none text-ink-gray-7 prose-headings:text-base-medium prose-p:text-ink-gray-7"

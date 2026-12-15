@@ -118,7 +118,7 @@ const move = (event: KeyboardEvent, index: number) => {
 </script>
 
 <template>
-  <div class="relative flex h-7 gap-0.5">
+  <div class="relative flex h-7 gap-px sm:gap-0.5">
     <button
       v-for="(slot, index) in slots"
       :key="slot.date"
@@ -137,24 +137,49 @@ const move = (event: KeyboardEvent, index: number) => {
 
     <div
       v-if="detail && active !== null"
-      class="absolute bottom-full z-10 -translate-x-1/2 pb-2.5"
-      :style="{ left: `clamp(13rem, ${((active + 0.5) / length) * 100}%, calc(100% - 13rem))` }"
+      class="absolute bottom-full left-0 z-10 mb-2.5 flex w-full flex-col rounded-6 border border-outline-gray-2 bg-surface-elevation-2 shadow-2xl before:absolute before:inset-x-0 before:top-full before:h-2.5 sm:left-[var(--left)] sm:w-[26rem] sm:-translate-x-1/2"
+      :style="{ '--left': `clamp(13rem, ${((active + 0.5) / length) * 100}%, calc(100% - 13rem))` }"
       data-day-card
       role="tooltip"
       @mouseenter="stay"
       @mouseleave="leave"
     >
-      <div
-        class="flex w-[26rem] flex-col rounded-6 border border-outline-gray-2 bg-surface-elevation-2 shadow-2xl"
+      <header
+        class="flex items-baseline justify-between gap-3 border-b border-outline-gray-2 px-3.5 py-3"
       >
-        <header
-          class="flex items-baseline justify-between gap-3 border-b border-outline-gray-2 px-3.5 py-3"
+        <span class="flex items-center gap-2">
+          <span class="text-sm-medium text-ink-gray-9">{{ longDate(detail.date) }}</span>
+
+          <Tooltip
+            v-for="incident in rows.length ? [] : (detail.sample?.incidents ?? [])"
+            :key="incident.id"
+            :text="incident.title"
+          >
+            <RouterLink
+              :to="`/incidents/${incident.id}`"
+              class="lucide-arrow-up-right size-3.5 shrink-0 text-ink-gray-5 hover:text-ink-gray-9"
+              :aria-label="incident.title"
+            />
+          </Tooltip>
+        </span>
+
+        <span
+          v-if="!rows.length"
+          class="text-sm"
+          :class="isCalm(detail.status) ? 'text-ink-gray-5' : TONES[detail.status].ink"
         >
+          {{ DAY_LABEL[detail.status] }}
+        </span>
+      </header>
+
+      <ul v-if="detail.sample && rows.length" class="flex flex-col gap-3 px-3.5 py-3">
+        <li v-for="row in rows" :key="row.title" class="flex flex-col gap-2">
           <span class="flex items-center gap-2">
-            <span class="text-sm-medium text-ink-gray-9">{{ longDate(detail.date) }}</span>
+            <StatusIcon :status="row.status" class="size-3.5" />
+            <span class="text-sm-medium text-ink-gray-9">{{ row.title }}</span>
 
             <Tooltip
-              v-for="incident in rows.length ? [] : (detail.sample?.incidents ?? [])"
+              v-for="incident in row.day?.incidents ?? []"
               :key="incident.id"
               :text="incident.title"
             >
@@ -164,70 +189,26 @@ const move = (event: KeyboardEvent, index: number) => {
                 :aria-label="incident.title"
               />
             </Tooltip>
+
+            <span
+              v-if="isCalm(row.status) && row.day && typeof row.day.uptime === 'number'"
+              class="ml-auto text-sm tabular-nums text-ink-gray-6"
+            >
+              {{ row.day.uptime }}%
+            </span>
+
+            <span
+              v-else
+              class="ml-auto text-xs"
+              :class="isCalm(row.status) ? 'text-ink-gray-5' : TONES[row.status].ink"
+            >
+              {{ DAY_LABEL[row.status] }}
+            </span>
           </span>
 
-          <span
-            v-if="!rows.length"
-            class="text-sm"
-            :class="isCalm(detail.status) ? 'text-ink-gray-5' : TONES[detail.status].ink"
-          >
-            {{ DAY_LABEL[detail.status] }}
-          </span>
-        </header>
-
-        <template v-if="detail.sample && rows.length">
-          <ul class="flex flex-col gap-3 px-3.5 py-3">
-            <li v-for="row in rows" :key="row.title" class="flex flex-col gap-2">
-              <span class="flex items-center gap-2">
-                <StatusIcon :status="row.status" class="size-3.5" />
-                <span class="text-sm-medium text-ink-gray-9">{{ row.title }}</span>
-
-                <Tooltip
-                  v-for="incident in row.day?.incidents ?? []"
-                  :key="incident.id"
-                  :text="incident.title"
-                >
-                  <RouterLink
-                    :to="`/incidents/${incident.id}`"
-                    class="lucide-arrow-up-right size-3.5 shrink-0 text-ink-gray-5 hover:text-ink-gray-9"
-                    :aria-label="incident.title"
-                  />
-                </Tooltip>
-
-                <span
-                  v-if="isCalm(row.status) && row.day && typeof row.day.uptime === 'number'"
-                  class="ml-auto text-sm tabular-nums text-ink-gray-6"
-                >
-                  {{ row.day.uptime }}%
-                </span>
-
-                <span
-                  v-else
-                  class="ml-auto text-xs"
-                  :class="isCalm(row.status) ? 'text-ink-gray-5' : TONES[row.status].ink"
-                >
-                  {{ DAY_LABEL[row.status] }}
-                </span>
-              </span>
-
-              <dl v-if="row.day && !isCalm(row.status)" class="grid grid-cols-4 gap-2">
-                <div
-                  v-for="[ label, value ] in dayStats(row.day)"
-                  :key="label"
-                  class="flex flex-col gap-0.5"
-                >
-                  <dt class="text-xs text-ink-gray-5">{{ label }}</dt>
-                  <dd class="text-sm tabular-nums text-ink-gray-8">{{ value }}</dd>
-                </div>
-              </dl>
-            </li>
-          </ul>
-        </template>
-
-        <div v-else-if="detail.sample" class="flex flex-col gap-3 px-3.5 py-3">
-          <dl class="grid grid-cols-4 gap-2">
+          <dl v-if="row.day && !isCalm(row.status)" class="grid grid-cols-4 gap-2">
             <div
-              v-for="[ label, value ] in dayStats(detail.sample)"
+              v-for="[ label, value ] in dayStats(row.day)"
               :key="label"
               class="flex flex-col gap-0.5"
             >
@@ -235,12 +216,25 @@ const move = (event: KeyboardEvent, index: number) => {
               <dd class="text-sm tabular-nums text-ink-gray-8">{{ value }}</dd>
             </div>
           </dl>
+        </li>
+      </ul>
 
-          <p class="text-sm text-ink-gray-6">{{ daySummary(detail.sample) }}</p>
-        </div>
+      <div v-else-if="detail.sample" class="flex flex-col gap-3 px-3.5 py-3">
+        <dl class="grid grid-cols-4 gap-2">
+          <div
+            v-for="[ label, value ] in dayStats(detail.sample)"
+            :key="label"
+            class="flex flex-col gap-0.5"
+          >
+            <dt class="text-xs text-ink-gray-5">{{ label }}</dt>
+            <dd class="text-sm tabular-nums text-ink-gray-8">{{ value }}</dd>
+          </div>
+        </dl>
 
-        <p v-else class="px-3.5 py-3 text-sm text-ink-gray-5">Not measured on this day</p>
+        <p class="text-sm text-ink-gray-6">{{ daySummary(detail.sample) }}</p>
       </div>
+
+      <p v-else class="px-3.5 py-3 text-sm text-ink-gray-5">Not measured on this day</p>
     </div>
   </div>
 </template>

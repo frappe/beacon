@@ -11,10 +11,10 @@ import type { HistoryData } from '@/types.ts'
 
 const COLUMNS = [
   { key: 'title', label: 'Incident', class: 'w-full' },
-  { key: 'type', label: 'Type' },
-  { key: 'started_at', label: 'Started' },
-  { key: 'resolved_at', label: 'Resolved' },
-  { key: 'duration', label: 'Duration' },
+  { key: 'type', label: 'Type', class: 'max-sm:hidden' },
+  { key: 'started_at', label: 'Started', cellClass: 'text-ink-gray-6' },
+  { key: 'resolved_at', label: 'Resolved', class: 'max-md:hidden', cellClass: 'text-ink-gray-6' },
+  { key: 'duration', label: 'Duration', class: 'max-md:hidden', cellClass: 'text-ink-gray-6' },
 ]
 
 const TYPES = [
@@ -66,13 +66,18 @@ const reset = () => {
   <p v-if="error" class="text-base text-ink-red-6">Could not load the history: {{ error }}</p>
 
   <div v-else-if="data" class="flex flex-col gap-4">
-    <h1 class="flex h-7 items-center gap-2 text-base-semibold text-ink-gray-9">
+    <h1 class="flex items-center gap-2 text-2xl-semibold text-ink-gray-9">
       Past 90 days
       <Badge :label="String(data.incidents.length)" />
     </h1>
 
-    <div class="flex items-center gap-2">
-      <TextInput v-model="query" class="w-64" type="search" placeholder="Search incidents">
+    <div class="flex flex-wrap items-center gap-2">
+      <TextInput
+        v-model="query"
+        class="w-full sm:w-64"
+        type="search"
+        placeholder="Search incidents"
+      >
         <template #prefix>
           <span class="lucide-search size-4 text-ink-gray-5" aria-hidden="true" />
         </template>
@@ -81,7 +86,7 @@ const reset = () => {
       <Select
         v-if="regions.length"
         v-model="region"
-        class="w-44"
+        class="min-w-0 flex-1 sm:w-44 sm:flex-none"
         side="bottom"
         :options="regionOptions"
       >
@@ -91,7 +96,7 @@ const reset = () => {
         </template>
       </Select>
 
-      <TabButtons v-model="type" class="ml-auto" :options="TYPES" />
+      <TabButtons v-model="type" class="sm:ml-auto" :options="TYPES" />
     </div>
 
     <Table v-if="shown.length" :columns="COLUMNS" :rows="shown" :row-height="48">
@@ -114,17 +119,11 @@ const reset = () => {
         </span>
       </template>
 
-      <template #started_at="{ row }">
-        <span class="text-ink-gray-6">{{ formatShortTime(row.started_at) }}</span>
-      </template>
+      <template #started_at="{ row }">{{ formatShortTime(row.started_at) }}</template>
 
-      <template #resolved_at="{ row }">
-        <span class="text-ink-gray-6">{{ formatShortTime(row.resolved_at) }}</span>
-      </template>
+      <template #resolved_at="{ row }">{{ formatShortTime(row.resolved_at) }}</template>
 
-      <template #duration="{ row }">
-        <span class="text-ink-gray-6">{{ duration(row.started_at, row.resolved_at) }}</span>
-      </template>
+      <template #duration="{ row }">{{ duration(row.started_at, row.resolved_at) }}</template>
     </Table>
 
     <div v-else class="flex flex-col items-center gap-1.5 py-16 text-center">
@@ -136,7 +135,7 @@ const reset = () => {
       <p class="mt-1.5 text-base-medium text-ink-gray-8">
         {{ data.incidents.length ? 'No matches' : 'No incidents' }}
       </p>
-      <p v-if="!data.incidents.length" class="text-sm text-ink-gray-6">
+      <p v-if="!data.incidents.length" class="text-p-sm text-ink-gray-6">
         Nothing went wrong in the past 90 days
       </p>
       <Button v-else class="mt-2" label="Clear filters" @click="reset" />

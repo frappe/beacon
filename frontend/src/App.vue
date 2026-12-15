@@ -17,14 +17,14 @@ watch(data, (value) => {
 </script>
 
 <template>
-  <div class="mx-auto box-content max-w-[850px] px-6 pb-16 pt-6">
-    <header class="mb-6 flex h-7 items-center justify-between">
-      <RouterLink to="/" class="flex items-center gap-2 text-base-semibold text-ink-gray-9">
-        <img :src="logo" alt="" class="size-6" />
-        {{ data?.title ?? 'Status' }}
+  <main class="mx-auto box-content max-w-[850px] px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
+    <header class="mb-6 flex h-7 items-center justify-between gap-3">
+      <RouterLink to="/" class="flex min-w-0 items-center gap-2 text-lg-semibold text-ink-gray-9">
+        <img :src="logo" alt="" class="size-6 shrink-0" />
+        <span class="truncate">{{ data?.title ?? 'Status' }}</span>
       </RouterLink>
 
-      <span class="flex items-center gap-2">
+      <span class="flex shrink-0 items-center gap-2">
         <span id="header-actions" class="contents" />
 
         <Button label="History" icon-left="lucide-history" :route="{ path: '/history' }" />
@@ -40,8 +40,6 @@ watch(data, (value) => {
       </span>
     </header>
 
-    <main>
-      <RouterView />
-    </main>
-  </div>
+    <RouterView />
+  </main>
 </template>
