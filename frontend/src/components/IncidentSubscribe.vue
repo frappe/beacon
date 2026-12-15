@@ -47,11 +47,11 @@ const copy = async () => {
       <form v-else class="flex flex-col gap-1.5" @submit.prevent="submit">
         <label for="subscribe-email" class="text-sm-medium text-ink-gray-7">Email</label>
 
-        <div class="flex gap-3">
+        <div class="flex flex-col gap-3 sm:flex-row">
           <TextInput
             id="subscribe-email"
             v-model="email"
-            class="flex-1"
+            class="sm:flex-1"
             type="email"
             required
             placeholder="you@example.com"

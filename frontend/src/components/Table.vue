@@ -3,6 +3,7 @@ interface Column {
   key: string
   label: string
   class?: string
+  cellClass?: string
 }
 
 withDefaults(defineProps<{ columns: Column[]; rows: Row[]; rowHeight?: number }>(), {
@@ -35,7 +36,7 @@ defineSlots<{
           v-for="column in columns"
           :key="column.key"
           class="whitespace-nowrap px-3 group-hover:bg-surface-gray-1 group-[:not(:last-child)]:border-b group-[:not(:last-child)]:border-outline-gray-1 group-hover:first:rounded-l-4 group-hover:last:rounded-r-4"
-          :class="column.class"
+          :class="[column.class, column.cellClass]"
           :style="{ height: `${rowHeight}px` }"
         >
           <slot :name="column.key" :row="row" :column="column" :index="index">

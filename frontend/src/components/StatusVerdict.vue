@@ -60,15 +60,15 @@ const when = computed(() => {
     :class="TONES[tone].edge"
   >
     <span class="flex items-center gap-3 px-4 py-3.5" :class="TONES[tone].soft">
-      <StatusIcon :status="tone" class="size-4" />
-      <span class="text-base-medium text-ink-gray-9">{{ live.title }}</span>
-      <span class="lucide-arrow-right ml-auto size-4 text-ink-gray-5" aria-hidden="true" />
+      <StatusIcon :status="tone" class="size-4 shrink-0" />
+      <span class="text-lg-semibold text-ink-gray-9">{{ live.title }}</span>
+      <span class="lucide-arrow-right ml-auto size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
     </span>
 
     <span class="flex flex-col gap-1.5 border-t border-outline-gray-1 px-4 py-3">
       <span v-if="message" class="text-p-base text-ink-gray-8">{{ message }}</span>
 
-      <span class="flex items-baseline gap-2 text-sm">
+      <span class="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span class="text-sm-medium" :class="TONES[tone].ink">{{ live.status }}</span>
         <span class="text-ink-gray-7">{{ when }}</span>
       </span>
@@ -77,18 +77,15 @@ const when = computed(() => {
 
   <section
     v-else
-    class="flex items-center gap-3 rounded-6 border border-outline-gray-1.5 px-4 py-4"
+    class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-6 border border-outline-gray-1.5 p-4"
   >
-    <StatusIcon :status="data.status" class="size-4" />
-    <h1 class="text-base-medium text-ink-gray-9">{{ TONES[data.status].summary }}</h1>
+    <StatusIcon :status="data.status" class="size-5" />
+    <h1 class="text-2xl-semibold text-ink-gray-9">{{ TONES[data.status].summary }}</h1>
 
-    <span class="ml-auto flex items-center gap-2 text-sm text-ink-gray-5">
-      <span class="relative flex size-1.5">
-        <span
-          class="absolute inset-0 animate-ping rounded-full bg-surface-green-6 motion-reduce:hidden"
-        />
-        <span class="size-1.5 rounded-full bg-surface-green-6" />
-      </span>
+    <span class="flex items-center gap-2 text-sm text-ink-gray-5 sm:ml-auto">
+      <span
+        class="relative size-1.5 rounded-full bg-surface-green-6 before:absolute before:inset-0 before:animate-ping before:rounded-full before:bg-surface-green-6 motion-reduce:before:hidden"
+      />
 
       {{ count }}
       services checked {{ clock(data.updated_at) }}
