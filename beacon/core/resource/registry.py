@@ -95,8 +95,12 @@ class ResourceRegistry:
 
 	def is_evaluated(self, resource: frappe._dict, now: datetime) -> bool:
 		"""True when rule and SLI rows for this resource count: checked, and a listed resource past its grace."""
+		# A resource that was never Active, such as a VM first listed while asleep, has no active_since.
+		if not resource.is_checked:
+			return False
+
 		is_new = resource.source and resource.active_since > now - NEW_RESOURCE_GRACE
-		return bool(resource.is_checked) and not is_new
+		return not is_new
 
 	def get_ancestors(self, resource: frappe._dict) -> list[frappe._dict]:
 		"""Return the resource and each parent up to its root. A parent loop ends the chain where it repeats."""
